@@ -25,7 +25,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p public
-          cp index.html style.css app.js engine.js worker.js icon.svg public/
+          cp index.html style.css app.js engine.js worker.js icon.svg manifest.webmanifest sw.js public/
+          cp -r icons public/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
