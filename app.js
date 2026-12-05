@@ -30,7 +30,7 @@ function notation(s,m){
 function render(){
  const s=current(),st=status(s),targets=selected<0?[]:legal(s,selected).map(m=>m[1]);
  $('turn-dot').classList.toggle('black',s.turn===-1);
- $('status').textContent=st.over?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):busy?'黑方思考中…':side(s.turn)+'行棋'+(st.check?' · 将军':'');
+ $('status').textContent=st.over?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):busy?(ai()&&s.turn===-1?'黑方思考中…':'正在分析走法…'):side(s.turn)+'行棋'+(st.check?' · 将军':'');
  $('count').textContent='第 '+(Math.floor((history.length-1)/2)+1)+' 回合';
  $('level-wrap').hidden=!ai();$('level-wrap').style.display=ai()?'':'none';
  $('undo').disabled=history.length<2;$('hint').disabled=busy||st.over;
@@ -71,5 +71,5 @@ $('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前�
 $('undo').onclick=()=>{cancel();const n=ai()&&current().turn===1?2:1;history=history.slice(0,Math.max(1,history.length-n));selected=-1;hint=null;$('message').textContent='';render();schedule();};
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('hint').onclick=()=>compute('hint');
-$('mode').onchange=()=>{reset();};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;
+$('mode').onchange=()=>{cancel();selected=-1;hint=null;$('message').textContent='';render();schedule();};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;
 render();schedule();
