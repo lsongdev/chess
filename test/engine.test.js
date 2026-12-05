@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initial,legal,canMove,inCheck,apply,replay,choose,status,sameMove} from '../engine.js';
+const empty=()=>({board:Array(90).fill('.'),turn:1,last:null});
+test('standard start and legal moves',()=>{const s=initial();assert.equal(s.board.filter(p=>p!=='.').length,32);assert.equal(legal(s).length,44);assert.equal(inCheck(s),false);});
+test('facing generals cannot be exposed',()=>{const s=empty();s.board[4]='k';s.board[85]='K';s.board[49]='P';assert(!inCheck(s));assert(!legal(s,49).some(m=>m[1]===48));s.board[49]='.';assert(inCheck(s));});
+test('horse leg and elephant eye and river',()=>{const s=empty(),b=s.board;b[82]='H';assert(canMove(b,82,65));b[73]='P';assert(!canMove(b,82,65));b[83]='E';assert(!canMove(b,83,63));b[73]='.';assert(canMove(b,83,63));b[47]='E';assert(!canMove(b,47,27));});
+test('cannon requires exactly one screen for capture',()=>{const b=empty().board;b[0]='r';b[18]='p';b[36]='C';assert(canMove(b,36,0));assert(!canMove(b,36,9));b[18]='.';assert(!canMove(b,36,0));b[18]='p';b[9]='p';assert(!canMove(b,36,0));});
+test('palace and pawn movement',()=>{const b=empty().board;b[85]='K';assert(canMove(b,85,76));assert(!canMove(b,85,77));b[84]='A';assert(canMove(b,84,76));b[54]='P';assert(!canMove(b,54,55));assert(canMove(b,54,45));b[36]='P';assert(canMove(b,36,37));assert(!canMove(b,36,45));});
+test('stalemate is a loss',()=>{const s=empty();s.board[4]='k';s.board[85]='K';s.board[12]='R';s.board[14]='R';s.board[49]='P';s.turn=-1;assert.equal(inCheck(s),false);assert.equal(status(s).winner,1);});
+test('replay rejects invalid moves and apply is immutable',()=>{const s=initial();const next=apply(s,[54,45]);assert.equal(s.board[54],'P');assert.equal(next.board[45],'P');assert.equal(next.turn,-1);assert.equal(replay([[54,45],[27,36],[0,89]]).length,3);});
+test('engine selects legal moves',()=>{const s=initial();assert(legal(s).some(m=>sameMove(m,choose(s,1))));});
