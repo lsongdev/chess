@@ -4,13 +4,16 @@ const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'
 const side=c=>c===1?'红方':'黑方';
 const key='xiangqi.v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
-let history=replay(Array.isArray(saved.moves)?saved.moves:[]),selected=-1,flipped=!!saved.flipped,hint=null,worker=null,busy=false;
+let history=replay(Array.isArray(saved.moves)?saved.moves:[]),selected=-1,flipped=!!saved.flipped,hint=null,worker=null,phase=null,timer=null,motion=null,epoch=0;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 $('mode').value=saved.mode==='ai'?'ai':'local';
 $('level').value=['1','2','3'].includes(saved.level)?saved.level:'2';
 $('show').checked=saved.show!==false;
+$('facing').checked=saved.facing!==false;
+const facing=()=>!ai()&&$('facing').checked;
 const current=()=>history[history.length-1];
 const ai=()=> $('mode').value==='ai';
-function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode:$('mode').value,level:$('level').value,show:$('show').checked,flipped}));}catch{}}
+function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode:$('mode').value,level:$('level').value,show:$('show').checked,facing:$('facing').checked,flipped}));}catch{}}
 function svg(){
  let lines='';for(let y=0;y<10;y++)lines+='<path d="M40 '+(40+y*50)+'H440"/>';
  for(let x=0;x<9;x++){const a=40+x*50;lines+='<path d="M'+a+' 40V'+(x===0||x===8?490:240)+(x===0||x===8?'':'M'+a+' 290V490')+'"/>';}
@@ -29,13 +32,25 @@ function notation(s,m){
 }
 function render(){
  const s=current(),st=status(s),targets=selected<0?[]:legal(s,selected).map(m=>m[1]);
- $('turn-dot').classList.toggle('black',s.turn===-1);
- $('status').textContent=st.over?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):busy?(ai()&&s.turn===-1?'黑方思考中…':'正在分析走法…'):side(s.turn)+'行棋'+(st.check?' · 将军':'');
+ const top=flipped?1:-1;
+ const message=st.over?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':(st.check?'被将军':'行棋');
+ for(const [id,c] of [['top-player',top],['bottom-player',-top]]){
+   const el=$(id),active=s.turn===c&&!st.over;
+   el.classList.toggle('opposite',id==='top-player'&&facing());
+   el.classList.toggle('active',active);
+   el.classList.toggle('black',c===-1);
+   el.querySelector('.player-name').textContent=side(c)+(ai()&&c===-1?' · 电脑':'');
+   el.querySelector('.player-status').textContent=st.over?(st.winner===c?'胜利':'落败'):active?message:'等待';
+ }
+ $('status').textContent=st.over?message:side(s.turn)+(phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':'行棋'+(st.check?' · 将军':''));
  $('count').textContent='第 '+(Math.floor((history.length-1)/2)+1)+' 回合';
- $('level-wrap').hidden=!ai();$('level-wrap').style.display=ai()?'':'none';
- $('undo').disabled=history.length<2;$('hint').disabled=busy||st.over;
+ $('level-wrap').hidden=!ai();$('facing-wrap').hidden=ai();
+ $('undo').disabled=history.length<2;$('hint').disabled=!!phase||st.over;
+ $('flip').disabled=phase==='move';
+ for(const id of ['show','facing'])$(id).disabled=phase==='move';
+ $('board').setAttribute('aria-busy',String(!!phase));
  buttons.forEach((b,j)=>{const i=flipped?89-j:j,p=s.board[i];b.className='point';b.replaceChildren();
- if(p!=='.'){const span=document.createElement('span');span.className='piece'+(color(p)===1?' red':'');span.textContent=names[p];b.append(span);}
+ if(p!=='.'){const span=document.createElement('span');span.className='piece'+(color(p)===1?' red':'');const label=document.createElement('span');label.className='piece-label';label.textContent=names[p];if(facing()&&color(p)===(flipped?1:-1))label.classList.add('opposite');span.append(label);b.append(span);}
  b.setAttribute('aria-label',(p==='.'?'空位':side(color(p))+names[p])+' '+String.fromCharCode(97+i%9)+(9-Math.floor(i/9)));
  b.setAttribute('aria-pressed',String(i===selected));
  if(i===selected)b.classList.add('selected');
@@ -50,26 +65,68 @@ function render(){
  if(repeats>=3&&!st.over)$('message').textContent='局面重复三次，请双方协商处理（暂不自动裁定长将、长捉）。';
  store();
 }
-function cancel(){worker?.terminate();worker=null;busy=false;}
-function play(m){history.push(apply(current(),m));selected=-1;hint=null;$('message').textContent='';render();schedule();}
-function select(i){const s=current();if(busy||status(s).over||(ai()&&s.turn===-1))return;hint=null;
+// Every async action belongs to one generation. Undo, restart and mode changes
+// invalidate pending worker results, pacing timers and animations together.
+function cancel(){
+ epoch++;worker?.terminate();worker=null;clearTimeout(timer);timer=null;
+ motion?.cancel();motion=null;phase=null;
+}
+const point=i=>buttons[flipped?89-i:i];
+function play(m){
+ cancel();
+ const from=point(m[0]).getBoundingClientRect();
+ const to=point(m[1]).getBoundingClientRect();
+ history.push(apply(current(),m));selected=-1;hint=null;$('message').textContent='';
+ phase='move';render();
+ const id=epoch;
+ const done=()=>{if(id!==epoch)return;motion=null;phase=null;render();schedule();};
+ const piece=point(m[1]).querySelector('.piece');
+ if(reducedMotion.matches||!piece?.animate){done();return;}
+ // Animate the actual moving piece from its previous board intersection.
+ // The position is already committed, so capture and save state stay atomic.
+ point(m[1]).classList.add('moving');
+ motion=piece.animate([
+   {transform:'translate('+(from.left-to.left)+'px,'+(from.top-to.top)+'px)'},
+   {transform:'translate(0,0)'}
+ ],{duration:Math.min(300,150+Math.hypot(from.left-to.left,from.top-to.top)*.32),easing:'cubic-bezier(.2,.75,.3,1)'});
+ motion.finished.then(done,()=>{if(id===epoch)done();});
+}
+function select(i){const s=current();if(phase||status(s).over||(ai()&&s.turn===-1))return;hint=null;
  if(color(s.board[i])===s.turn){selected=selected===i?-1:i;render();return;}
  if(selected<0)return;
  const m=legal(s,selected).find(m=>m[1]===i);
  if(m)play(m);else{$('message').textContent='这一步不符合规则，请选择合法落点。';render();}
 }
-function compute(kind){cancel();const s=current();busy=true;render();
- try{worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});}catch(e){busy=false;$('message').textContent='无法启动棋力引擎。可切换双人模式。';render();return;}
+function compute(kind){
+ cancel();const s=current(),id=epoch,started=performance.now();
+ phase=kind==='ai'?'ai':'hint';render();
+ const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
+ try{worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
- w.onmessage=e=>{if(worker!==w)return;cancel();if(current()!==s)return;const m=legal(s).find(x=>sameMove(x,e.data));if(!m){$('message').textContent='未找到可用走法。';render();return;}if(kind==='ai')play(m);else{hint=m;selected=m[0];$('message').textContent='建议：'+notation(s,m);render();}};
- w.onerror=()=>{if(worker!==w)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
+ w.onmessage=e=>{
+   if(id!==epoch||worker!==w)return;
+   w.terminate();worker=null;
+   const m=legal(s).find(x=>sameMove(x,e.data));
+   if(!m){fail();return;}
+   // Search starts immediately; only the presentation has a minimum think time.
+   const delay=kind==='ai'?Math.max(0,750-(performance.now()-started)):0;
+   timer=setTimeout(()=>{
+     if(id!==epoch||current()!==s)return;
+     timer=null;
+     if(kind==='ai')play(m);
+     else{cancel();hint=m;selected=m[0];$('message').textContent='建议：'+notation(s,m);render();}
+   },delay);
+ };
+ w.onerror=fail;
  w.postMessage({s,depth:kind==='hint'?2:Number($('level').value)});
 }
-function schedule(){if(ai()&&current().turn===-1&&!status(current()).over)compute('ai');}
+function schedule(){if(!phase&&ai()&&current().turn===-1&&!status(current()).over)compute('ai');}
 function reset(){cancel();history=[initial()];selected=-1;hint=null;$('message').textContent='';render();}
 $('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前棋局将被清除。'))reset();};
 $('undo').onclick=()=>{cancel();const n=ai()&&current().turn===1?2:1;history=history.slice(0,Math.max(1,history.length-n));selected=-1;hint=null;$('message').textContent='';render();schedule();};
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('hint').onclick=()=>compute('hint');
-$('mode').onchange=()=>{cancel();selected=-1;hint=null;$('message').textContent='';render();schedule();};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;
+$('mode').onchange=()=>{cancel();selected=-1;hint=null;$('message').textContent='';render();schedule();};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;$('facing').onchange=render;
+$('settings').onclick=()=>$('settings-dialog').showModal();
+$('close-settings').onclick=()=>$('settings-dialog').close();
 render();schedule();
