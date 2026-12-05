@@ -1,4 +1,4 @@
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js';
+import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261206.1';
 const $=id=>document.getElementById(id);
 const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const side=c=>c===1?'红方':'黑方';
@@ -6,20 +6,22 @@ const key='xiangqi.v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
 let history=replay(Array.isArray(saved.moves)?saved.moves:[]),selected=-1,flipped=!!saved.flipped,hint=null,worker=null,phase=null,timer=null,motion=null,epoch=0;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-$('mode').value=saved.mode==='ai'?'ai':'local';
+let mode=saved.mode==='ai'?'ai':'local';
+const modeOptions=[...document.querySelectorAll('input[name="mode"]')];
+for(const option of modeOptions)option.checked=option.value===mode;
 $('level').value=['1','2','3'].includes(saved.level)?saved.level:'2';
 $('show').checked=saved.show!==false;
 $('facing').checked=saved.facing!==false;
 const facing=()=>!ai()&&$('facing').checked;
 const current=()=>history[history.length-1];
-const ai=()=> $('mode').value==='ai';
-function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode:$('mode').value,level:$('level').value,show:$('show').checked,facing:$('facing').checked,flipped}));}catch{}}
+const ai=()=>mode==='ai';
+function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode,level:$('level').value,show:$('show').checked,facing:$('facing').checked,flipped}));}catch{}}
 function svg(){
  let lines='';for(let y=0;y<10;y++)lines+='<path d="M40 '+(40+y*50)+'H440"/>';
  for(let x=0;x<9;x++){const a=40+x*50;lines+='<path d="M'+a+' 40V'+(x===0||x===8?490:240)+(x===0||x===8?'':'M'+a+' 290V490')+'"/>';}
- return '<svg viewBox="0 0 480 530" aria-hidden="true"><g fill="none" stroke="#795333" stroke-width="1.4">'+lines+'<path d="M190 40L290 140M290 40L190 140M190 390L290 490M290 390L190 490"/></g><g fill="#795333" font-size="26" font-family="KaiTi,STKaiti,serif" text-anchor="middle" dominant-baseline="middle"><text x="140" y="265">楚 河</text><text x="340" y="265">漢 界</text></g></svg>';
+ return '<svg viewBox="0 0 480 530" aria-hidden="true"><g fill="none" stroke="#795333" stroke-width="1.4">'+lines+'<path d="M190 40L290 140M290 40L190 140M190 390L290 490M290 390L190 490"/></g></svg>';
 }
-$('board').innerHTML=svg();
+$('board').innerHTML=svg()+'<div class="river" aria-hidden="true"><span id="river-left"></span><span id="river-right"></span></div>';
 const buttons=Array.from({length:90},(_,i)=>{const b=document.createElement('button');b.type='button';b.className='point';b.style.left=(40+i%9*50)/480*100+'%';b.style.top=(40+Math.floor(i/9)*50)/530*100+'%';b.addEventListener('click',()=>select(flipped?89-i:i));$('board').append(b);return b;});
 function notation(s,m){
  const [f,t]=m,p=s.board[f],c=color(p),x=f%9,y=Math.floor(f/9),u=t%9,v=Math.floor(t/9);
@@ -33,20 +35,35 @@ function notation(s,m){
 function render(){
  const s=current(),st=status(s),targets=selected<0?[]:legal(s,selected).map(m=>m[1]);
  const top=flipped?1:-1;
- const message=st.over?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':(st.check?'被将军':'行棋');
+ const finished=st.over&&phase!=='move';
+ const left=$('river-left'),right=$('river-right');
+ left.textContent=flipped?'漢 界':'楚 河';
+ right.textContent=flipped?'楚 河':'漢 界';
+ right.classList.toggle('opposite',facing());
+ $('result').hidden=!finished;
+ $('result').classList.toggle('black-win',finished&&st.winner===-1);
+ $('result-title').textContent=finished?side(st.winner)+'获胜！':'';
+ $('result-detail').textContent=finished?(st.check?'将死':'困毙')+' · '+(history.length-1)+' 步':'';
+ $('message').hidden=finished;
+ $('board').classList.toggle('finished',finished);
+ const message=finished?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':(st.check?'被将军':'行棋');
  for(const [id,c] of [['top-player',top],['bottom-player',-top]]){
-   const el=$(id),active=s.turn===c&&!st.over;
+   const el=$(id),active=s.turn===c&&!st.over&&phase!=='move';
    el.classList.toggle('opposite',id==='top-player'&&facing());
    el.classList.toggle('active',active);
+   el.classList.toggle('winner',finished&&st.winner===c);
+   el.classList.toggle('loser',finished&&st.winner!==c);
    el.classList.toggle('black',c===-1);
    el.querySelector('.player-name').textContent=side(c)+(ai()&&c===-1?' · 电脑':'');
-   el.querySelector('.player-status').textContent=st.over?(st.winner===c?'胜利':'落败'):active?message:'等待';
+   el.querySelector('.player-status').textContent=finished?(st.winner===c?'胜利':'落败'):phase==='move'?'落子中…':active?message:'等待';
  }
- $('status').textContent=st.over?message:side(s.turn)+(phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':'行棋'+(st.check?' · 将军':''));
+ $('status').textContent=finished?message:side(s.turn)+(phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':'行棋'+(st.check?' · 将军':''));
  $('count').textContent='第 '+(Math.floor((history.length-1)/2)+1)+' 回合';
  $('level-wrap').hidden=!ai();$('facing-wrap').hidden=ai();
  $('undo').disabled=history.length<2;$('hint').disabled=!!phase||st.over;
  $('flip').disabled=phase==='move';
+ for(const option of modeOptions)option.disabled=phase==='move';
+ $('level').disabled=phase==='move';
  for(const id of ['show','facing'])$(id).disabled=phase==='move';
  $('board').setAttribute('aria-busy',String(!!phase));
  buttons.forEach((b,j)=>{const i=flipped?89-j:j,p=s.board[i];b.className='point';b.replaceChildren();
@@ -101,7 +118,7 @@ function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});}catch(e){fail();return;}
+ try{worker=new Worker(new URL('./worker.js?v=20261206.1',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
  w.onmessage=e=>{
    if(id!==epoch||worker!==w)return;
@@ -126,7 +143,10 @@ $('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前�
 $('undo').onclick=()=>{cancel();const n=ai()&&current().turn===1?2:1;history=history.slice(0,Math.max(1,history.length-n));selected=-1;hint=null;$('message').textContent='';render();schedule();};
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('hint').onclick=()=>compute('hint');
-$('mode').onchange=()=>{cancel();selected=-1;hint=null;$('message').textContent='';render();schedule();};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;$('facing').onchange=render;
+for(const option of modeOptions)option.onchange=()=>{
+ if(!option.checked||mode===option.value)return;
+ cancel();mode=option.value;selected=-1;hint=null;$('message').textContent='';render();schedule();
+};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;$('facing').onchange=render;
 $('settings').onclick=()=>$('settings-dialog').showModal();
 $('close-settings').onclick=()=>$('settings-dialog').close();
 render();schedule();
