@@ -1,4 +1,5 @@
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261206.2';
+import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261206.3';
+import {createSound,moveSound} from './sound.js?v=20261206.3';
 const $=id=>document.getElementById(id);
 const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const side=c=>c===1?'红方':'黑方';
@@ -11,11 +12,18 @@ const modeOptions=[...document.querySelectorAll('input[name="mode"]')];
 for(const option of modeOptions)option.checked=option.value===mode;
 $('level').value=['1','2','3'].includes(saved.level)?saved.level:'2';
 $('show').checked=saved.show!==false;
+$('sound').checked=saved.sound!==false;
+const audio=createSound();
+audio.setEnabled($('sound').checked);
+// iOS requires audio activation from a trusted gesture, not a worker or timer.
+for(const type of ['pointerup','touchend','click','keydown']){
+ document.addEventListener(type,event=>{if(event.isTrusted)audio.unlock();},{capture:true,passive:true});
+}
 $('facing').checked=saved.facing!==false;
 const facing=()=>!ai()&&$('facing').checked;
 const current=()=>history[history.length-1];
 const ai=()=>mode==='ai';
-function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode,level:$('level').value,show:$('show').checked,facing:$('facing').checked,flipped}));}catch{}}
+function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode,level:$('level').value,show:$('show').checked,sound:$('sound').checked,facing:$('facing').checked,flipped}));}catch{}}
 function svg(){
  let lines='';for(let y=0;y<10;y++)lines+='<path d="M40 '+(40+y*50)+'H440"/>';
  for(let x=0;x<9;x++){const a=40+x*50;lines+='<path d="M'+a+' 40V'+(x===0||x===8?490:240)+(x===0||x===8?'':'M'+a+' 290V490')+'"/>';}
@@ -93,10 +101,11 @@ function play(m){
  cancel();
  const from=point(m[0]).getBoundingClientRect();
  const to=point(m[1]).getBoundingClientRect();
+ const captured=current().board[m[1]]!=='.';
  history.push(apply(current(),m));selected=-1;hint=null;$('message').textContent='';
  phase='move';render();
  const id=epoch;
- const done=()=>{if(id!==epoch)return;motion=null;phase=null;render();schedule();};
+ const done=()=>{if(id!==epoch)return;motion=null;phase=null;audio.play(moveSound(captured,status(current()),ai()));render();schedule();};
  const piece=point(m[1]).querySelector('.piece');
  if(reducedMotion.matches||!piece?.animate){done();return;}
  // Animate the actual moving piece from its previous board intersection.
@@ -109,16 +118,16 @@ function play(m){
  motion.finished.then(done,()=>{if(id===epoch)done();});
 }
 function select(i){const s=current();if(phase||status(s).over||(ai()&&s.turn===-1))return;hint=null;
- if(color(s.board[i])===s.turn){selected=selected===i?-1:i;render();return;}
+ if(color(s.board[i])===s.turn){selected=selected===i?-1:i;if(selected!==-1)audio.play('select');render();return;}
  if(selected<0)return;
  const m=legal(s,selected).find(m=>m[1]===i);
- if(m)play(m);else{$('message').textContent='这一步不符合规则，请选择合法落点。';render();}
+ if(m)play(m);else{audio.play('invalid');$('message').textContent='这一步不符合规则，请选择合法落点。';render();}
 }
 function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js?v=20261206.2',import.meta.url),{type:'module'});}catch(e){fail();return;}
+ try{worker=new Worker(new URL('./worker.js?v=20261206.3',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
  w.onmessage=e=>{
    if(id!==epoch||worker!==w)return;
@@ -139,14 +148,15 @@ function compute(kind){
 }
 function schedule(){if(!phase&&ai()&&current().turn===-1&&!status(current()).over)compute('ai');}
 function reset(){cancel();history=[initial()];selected=-1;hint=null;$('message').textContent='';render();}
-$('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前棋局将被清除。'))reset();};
-$('undo').onclick=()=>{cancel();const n=ai()&&current().turn===1?2:1;history=history.slice(0,Math.max(1,history.length-n));selected=-1;hint=null;$('message').textContent='';render();schedule();};
+$('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前棋局将被清除。')){audio.unlock();audio.play('new');reset();}};
+$('undo').onclick=()=>{audio.play('undo');cancel();const n=ai()&&current().turn===1?2:1;history=history.slice(0,Math.max(1,history.length-n));selected=-1;hint=null;$('message').textContent='';render();schedule();};
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('hint').onclick=()=>compute('hint');
 for(const option of modeOptions)option.onchange=()=>{
  if(!option.checked||mode===option.value)return;
  cancel();mode=option.value;selected=-1;hint=null;$('message').textContent='';render();schedule();
 };$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;$('facing').onchange=render;
+$('sound').onchange=()=>{audio.setEnabled($('sound').checked);if($('sound').checked){audio.unlock();audio.play('select');}store();};
 $('settings').onclick=()=>$('settings-dialog').showModal();
 $('close-settings').onclick=()=>$('settings-dialog').close();
 render();schedule();
