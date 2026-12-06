@@ -1,5 +1,5 @@
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261206.3';
-import {createSound,moveSound} from './sound.js?v=20261206.3';
+import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261206.4';
+import {createSound,moveSound} from './sound.js?v=20261206.4';
 const $=id=>document.getElementById(id);
 const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const side=c=>c===1?'红方':'黑方';
@@ -10,7 +10,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let mode=saved.mode==='ai'?'ai':'local';
 const modeOptions=[...document.querySelectorAll('input[name="mode"]')];
 for(const option of modeOptions)option.checked=option.value===mode;
-$('level').value=['1','2','3'].includes(saved.level)?saved.level:'2';
+$('level').value=['1','2','3','4'].includes(saved.level)?saved.level:'2';
 $('show').checked=saved.show!==false;
 $('sound').checked=saved.sound!==false;
 const audio=createSound();
@@ -127,12 +127,12 @@ function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js?v=20261206.3',import.meta.url),{type:'module'});}catch(e){fail();return;}
+ try{worker=new Worker(new URL('./worker.js?v=20261206.4',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
  w.onmessage=e=>{
    if(id!==epoch||worker!==w)return;
    w.terminate();worker=null;
-   const m=legal(s).find(x=>sameMove(x,e.data));
+   const m=legal(s).find(x=>sameMove(x,e.data.move));
    if(!m){fail();return;}
    // Search starts immediately; only the presentation has a minimum think time.
    const delay=kind==='ai'?Math.max(0,750-(performance.now()-started)):0;
@@ -144,7 +144,7 @@ function compute(kind){
    },delay);
  };
  w.onerror=fail;
- w.postMessage({s,depth:kind==='hint'?2:Number($('level').value)});
+ w.postMessage({s,level:kind==='hint'?3:Number($('level').value),history:history.slice(0,-1)});
 }
 function schedule(){if(!phase&&ai()&&current().turn===-1&&!status(current()).over)compute('ai');}
 function reset(){cancel();history=[initial()];selected=-1;hint=null;$('message').textContent='';render();}

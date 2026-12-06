@@ -13,4 +13,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --check app.js && node --check worker.js && node --check sound.js && node --check sw.js
+      - run: node --check app.js && node --check worker.js && node --check sound.js && node --check sw.js && node --check rules.js && node --check evaluation.js && node --check search.js

@@ -1,2 +1,2 @@
-import {choose} from './engine.js?v=20261206.3';
-self.onmessage=({data})=>self.postMessage(choose(data.s,data.depth));
+import {search,LEVELS} from './search.js?v=20261206.4';
+self.onmessage=({data})=>self.postMessage(search(data.s,{...(LEVELS[data.level]||LEVELS[2]),history:data.history||[]}));

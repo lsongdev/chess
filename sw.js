@@ -1,9 +1,9 @@
 // Keep this version in sync with all browser asset URLs.
-const VERSION='20261206.3';
+const VERSION='20261206.4';
 const SCOPE=self.registration.scope;
 const PREFIX='xiangqi-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
-const versioned=['style.css','app.js','engine.js','worker.js','sound.js','icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'];
+const versioned=['style.css','app.js','engine.js','rules.js','evaluation.js','search.js','worker.js','sound.js','icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'];
 const url=path=>new URL(path,SCOPE).href;
 const entry=url('index.html');
 const assets=new Set(versioned.map(path=>url(path+'?v='+VERSION)));
