@@ -7,7 +7,7 @@ export function initial(){
   return {board,turn:1,last:null};
 }
 
-export function color(p){return !p||p==="."?0:p===p.toUpperCase()?1:-1;}
+export function color(p){return !p||p==="."?0:p.charCodeAt(0)<97?1:-1;}
 
 export function palace(x,y,c){return x>=3&&x<=5&&(c===1?y>=7:y<=2);}
 
@@ -72,39 +72,45 @@ export function pseudoFrom(b,f,capturesOnly=false){
 }
 export function inCheck(s,c=s.turn){
  const b=s.board,k=b.indexOf(c===1?'K':'k');if(k<0)return true;
- const g=geometry[k];
+ const g=geometry[k],rook=c===1?'r':'R',cannon=c===1?'c':'C',king=c===1?'k':'K',horse=c===1?'h':'H',pawn=c===1?'p':'P',advisor=c===1?'a':'A',elephant=c===1?'e':'E';
  for(const ray of g.rays){
   let screen=false;
   for(const f of ray){const p=b[f];if(p==='.')continue;
-   const type=p.toLowerCase(),opponent=color(p)===-c;
    if(!screen){
-    if(opponent&&(type==='r'||(type==='k'&&canMove(b,f,k))))return true;
+    if(p===rook||(p===king&&(f%9===k%9||canMove(b,f,k))))return true;
     screen=true;
-   }else{if(opponent&&type==='c')return true;break;}
+   }else{if(p===cannon)return true;break;}
   }
  }
- // Reverse geometry gives only nearby potential attackers.
- for(const f of [...g.h,...g.k,...g.a,...g.e]){
-  const p=b[f];if(color(p)===-c&&canMove(b,f,k))return true;
+ for(const f of g.h)if(b[f]===horse){
+  const dx=k%9-f%9,dy=Math.floor(k/9)-Math.floor(f/9);
+  if(b[f+(Math.abs(dx)===2?Math.sign(dx):9*Math.sign(dy))]==='.')return true;
  }
+ for(const f of g.k)if(b[f]===pawn&&canMove(b,f,k))return true;
+ // These cannot normally reach the opposing palace, but keep geometry
+ // checks correct for custom analysis positions as well.
+ for(const f of g.a)if(b[f]===advisor&&canMove(b,f,k))return true;
+ for(const f of g.e)if(b[f]===elephant&&canMove(b,f,k))return true;
  return false;
 }
 export function apply(s,m){
  const [f,t]=m,b=s.board.slice();b[t]=b[f];b[f]='.';
  return {board:b,turn:-s.turn,last:[f,t]};
 }
-export function legal(s,f=null,capturesOnly=false){
+function generate(s,f,capturesOnly,firstOnly){
  const out=[],b=s.board.slice(),work={board:b,turn:s.turn};
  for(let i=f===null?0:f;i<(f===null?90:f+1);i++){
   if(color(b[i])!==s.turn)continue;
   for(const j of pseudoFrom(b,i,capturesOnly)){
    const p=b[i],q=b[j];b[j]=p;b[i]='.';
    const safe=!inCheck(work,s.turn);b[i]=p;b[j]=q;
-   if(safe)out.push([i,j]);
+   if(safe){if(firstOnly)return true;out.push([i,j]);}
   }
  }
- return out;
+ return firstOnly?false:out;
 }
+export function legal(s,f=null,capturesOnly=false){return generate(s,f,capturesOnly,false);}
+export function hasLegal(s){return generate(s,null,false,true);}
 
 export function status(s){
   const check=inCheck(s),moves=legal(s);

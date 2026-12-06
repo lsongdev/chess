@@ -1,5 +1,5 @@
 // Keep this version in sync with all browser asset URLs.
-const VERSION='20261206.4';
+const VERSION='20261206.5';
 const SCOPE=self.registration.scope;
 const PREFIX='xiangqi-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;

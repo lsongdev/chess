@@ -1,5 +1,5 @@
-import {legal,inCheck,apply,sameMove} from './rules.js?v=20261206.4';
-import {evaluate,VALUES} from './evaluation.js?v=20261206.4';
+import {legal,hasLegal,inCheck,apply} from './rules.js?v=20261206.5';
+import {evaluate,VALUES} from './evaluation.js?v=20261206.5';
 
 export const LEVELS=Object.freeze({
  1:{maxDepth:1,timeMs:180,quiescence:false},
@@ -64,17 +64,20 @@ export function search(s,{maxDepth=6,timeMs=1000,maxNodes=Infinity,quiescence=tr
   if(!alreadyEntered)visit();
   const k=alreadyEntered?null:add(h);
   try{
-   const check=inCheck(p),all=legal(p);
-   if(!all.length)return -MATE+ply;
+   const check=inCheck(p);
+   // Most horizon nodes are quiet. Do not enumerate every quiet move
+   // just to search captures; one legal move suffices for stalemate detection.
+   const all=check?legal(p):null;
+   if(check?!all.length:!hasLegal(p))return -MATE+ply;
    if((path.get(positionKey(h))||0)>=3)return 0;
    if(ply>=MAX_PLY-1)return evaluate(p);
    let value=check?-INF:evaluate(p);
    if(!check){if(value>=beta)return value;if(value>alpha)alpha=value;if(remaining<=0)return value;}
-   const candidates=check?all:all.filter(m=>p.board[m[1]]!=='.');
+   const candidates=check?all:legal(p,null,true);
    for(const m of ordered(p,candidates,ply)){
     const child=apply(p,m),nh=nextHash(p,m,h);
     let n;
-    if(remaining<=-4){visit();n=legal(child).length?-evaluate(child):MATE-ply-1;}
+    if(remaining<=-4){visit();n=hasLegal(child)?-evaluate(child):MATE-ply-1;}
     else n=-qsearch(child,nh,-beta,-alpha,ply+1,remaining-1);
     if(n>value)value=n;if(n>alpha)alpha=n;if(alpha>=beta)break;
    }
@@ -85,10 +88,10 @@ export function search(s,{maxDepth=6,timeMs=1000,maxNodes=Infinity,quiescence=tr
   visit();const k=add(h);
   try{
    const count=path.get(k);
-   if(count>=3){if(!legal(p).length)return -MATE+ply;return 0;}
+   if(count>=3){if(!hasLegal(p))return -MATE+ply;return 0;}
    if(d<=0||ply>=MAX_PLY-1){
     if(quiescence)return qsearch(p,h,alpha,beta,ply,8,true);
-    return legal(p).length?evaluate(p):-MATE+ply;
+    return hasLegal(p)?evaluate(p):-MATE+ply;
    }
    const index=h[0]&mask,hit=flags[index]&&locksA[index]===h[0]&&locksB[index]===h[1],tt=hit?movesTT[index]:0;
    // A repeated path is history-sensitive; do not use its TT bounds.
