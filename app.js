@@ -1,5 +1,5 @@
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.3';
-import {createSound,moveSound} from './sound.js?v=20261210.3';
+import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.4';
+import {createSound,moveSound} from './sound.js?v=20261210.4';
 const $=id=>document.getElementById(id);
 const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const side=c=>c===1?'红方':'黑方';
@@ -43,11 +43,12 @@ function notation(s,m){
 // Keep the receipt synchronized with committed positions, not UI re-renders.
 let printed=[],recordReady=false;
 const record=$('record'),printer=$('printer');
-function setRecordExpanded(expanded){
- printer.classList.toggle('expanded',expanded);
- for(const id of ['printer-toggle','open-record'])$(id).setAttribute('aria-expanded',String(expanded));
- record.tabIndex=expanded?0:-1;
- if(!expanded)record.scrollTop=0;
+const wideLayout=matchMedia('(orientation: landscape) and (min-width: 540px)');
+function setRecordVisible(visible){
+ printer.hidden=!visible;
+ $('open-record').setAttribute('aria-expanded',String(visible));
+ record.tabIndex=visible?0:-1;
+ if(visible)record.scrollTop=0;
 }
 function renderRecord(){
  if(phase==='move')return;
@@ -57,7 +58,7 @@ function renderRecord(){
  if(common===printed.length&&common===moves.length){
    $('record-empty').hidden=moves.length>0;$('record-count').textContent=moves.length+' 步';recordReady=true;return;
  }
- const reading=printer.classList.contains('expanded')&&record.scrollTop>4;
+ const reading=!printer.hidden&&record.scrollTop>4;
  const oldTop=record.scrollTop,oldHeight=record.scrollHeight;
  const animate=recordReady&&common===printed.length&&moves.length===printed.length+1&&!reading&&!reducedMotion.matches;
  while(printed.length>common){record.firstElementChild?.remove();printed.pop();}
@@ -120,7 +121,6 @@ function render(){
  renderRecord();
  const repeats=history.filter(p=>p.turn===s.turn&&p.board.join('')===s.board.join('')).length;
  if(repeats>=3&&!st.over)$('message').textContent='局面重复三次，请双方协商处理（暂不自动裁定长将、长捉）。';
- $('feedback').classList.toggle('has-notice',finished||!!$('message').textContent);
  store();
 }
 // Every async action belongs to one generation. Undo, restart and mode changes
@@ -160,7 +160,7 @@ function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js?v=20261210.3',import.meta.url),{type:'module'});}catch(e){fail();return;}
+ try{worker=new Worker(new URL('./worker.js?v=20261210.4',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
  w.onmessage=e=>{
    if(id!==epoch||worker!==w)return;
@@ -192,12 +192,11 @@ for(const option of modeOptions)option.onchange=()=>{
 $('sound').onchange=()=>{audio.setEnabled($('sound').checked);if($('sound').checked){audio.unlock();audio.play('select');}store();};
 $('settings').onclick=()=>$('settings-dialog').showModal();
 $('close-settings').onclick=()=>$('settings-dialog').close();
-const toggleRecord=()=>setRecordExpanded(!printer.classList.contains('expanded'));
-$('open-record').onclick=toggleRecord;
-$('printer-toggle').onclick=toggleRecord;
-$('record').parentElement.onclick=()=>{if(!printer.classList.contains('expanded'))setRecordExpanded(true);};
-printer.addEventListener('keydown',e=>{if(e.key==='Escape'&&printer.classList.contains('expanded')){e.preventDefault();setRecordExpanded(false);$('open-record').focus();}});
-setRecordExpanded(false);
+$('open-record').onclick=()=>setRecordVisible(printer.hidden);
+$('printer-toggle').onclick=()=>{setRecordVisible(false);$('open-record').focus();};
+printer.addEventListener('keydown',e=>{if(e.key==='Escape'&&!printer.hidden){e.preventDefault();setRecordVisible(false);$('open-record').focus();}});
+wideLayout.addEventListener('change',()=>setRecordVisible(wideLayout.matches));
+setRecordVisible(wideLayout.matches);
 render();schedule();
 
 // Keep the service worker URL stable; its own cache version changes with assets.
