@@ -1,17 +1,23 @@
 // Keep this version in sync with all browser asset URLs.
-const VERSION='20261210.4';
+const VERSION='20261210.5';
 const SCOPE=self.registration.scope;
 const PREFIX='xiangqi-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
 const versioned=['style.css','app.js','engine.js','rules.js','evaluation.js','search.js','worker.js','sound.js','icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'];
 const url=path=>new URL(path,SCOPE).href;
 const entry=url('index.html');
-const vendor=['vendor/stylesheets/93e3231/input.css','vendor/stylesheets/93e3231/base.css','vendor/stylesheets/93e3231/color.css'];
-const assets=new Set([...versioned.map(path=>url(path+'?v='+VERSION)),...vendor.map(url)]);
+const assets=new Set(versioned.map(path=>url(path+'?v='+VERSION)));
+const sharedStyles=new Set(['input.css','base.css','color.css'].map(path=>'https://lsong.org/stylesheets/'+path));
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll([entry,...assets].map(href=>new Request(href,{cache:'reload'})));
+  // External styles are optional: a network failure must not block offline game installation.
+  await Promise.allSettled([...sharedStyles].map(async href=>{
+   const request=new Request(href,{mode:'no-cors',cache:'reload'});
+   const response=await fetch(request);
+   if(response.ok||response.type==='opaque')await cache.put(request,response);
+  }));
  })());
  // Let existing games finish before switching the active worker.
 });
@@ -25,6 +31,17 @@ self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET')return;
  const target=new URL(request.url);
+ if(sharedStyles.has(target.href)){
+  event.respondWith((async()=>{
+   const cache=await caches.open(CACHE);
+   try{
+    const response=await fetch(request);
+    if(response.ok||response.type==='opaque'){await cache.put(request,response.clone());return response;}
+    return (await cache.match(request))||response;
+   }catch(error){const cached=await cache.match(request);if(cached)return cached;throw error;}
+  })());
+  return;
+ }
  if(target.origin!==new URL(SCOPE).origin)return;
  if(request.mode==='navigate'&&(target.pathname===new URL(SCOPE).pathname||target.pathname===new URL(entry).pathname)){
   event.respondWith((async()=>{

@@ -1,5 +1,5 @@
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.4';
-import {createSound,moveSound} from './sound.js?v=20261210.4';
+import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.5';
+import {createSound,moveSound} from './sound.js?v=20261210.5';
 const $=id=>document.getElementById(id);
 const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const side=c=>c===1?'红方':'黑方';
@@ -40,39 +40,35 @@ function notation(s,m){
  const action=y===v?'平':(v-y)*c<0?'进':'退';
  return prefix+action+(y===v||'hea'.includes(p.toLowerCase())?file(u):num(Math.abs(y-v)));
 }
-// Keep the receipt synchronized with committed positions, not UI re-renders.
-let printed=[],recordReady=false;
-const record=$('record'),printer=$('printer');
-const wideLayout=matchMedia('(orientation: landscape) and (min-width: 540px)');
+// The record is a normal document section, not a second game layout.
+const record=$('record'),recordSection=$('record-section');
+let recordedPosition=null;
 function setRecordVisible(visible){
- printer.hidden=!visible;
+ recordSection.hidden=!visible;
+ document.documentElement.classList.toggle('record-open',visible);
  $('open-record').setAttribute('aria-expanded',String(visible));
- record.tabIndex=visible?0:-1;
- if(visible)record.scrollTop=0;
+ if(visible)recordSection.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
+ else{window.scrollTo(0,0);$('open-record').focus({preventScroll:true});}
 }
 function renderRecord(){
- if(phase==='move')return;
- const moves=history.slice(1);
- let common=0;
- while(common<printed.length&&common<moves.length&&printed[common]===moves[common])common++;
- if(common===printed.length&&common===moves.length){
-   $('record-empty').hidden=moves.length>0;$('record-count').textContent=moves.length+' 步';recordReady=true;return;
+ if(recordedPosition===current())return;
+ recordedPosition=current();
+ const moves=history.slice(1),fragment=document.createDocumentFragment();
+ for(let i=0;i<moves.length;i+=2){
+   const li=document.createElement('li'),num=document.createElement('span');
+   num.className='record-no';num.textContent=String(i/2+1);
+   li.append(num);
+   for(let j=i;j<i+2;j++){
+     const move=document.createElement('span');
+     move.className='record-move'+(j%2===0?' red':'');
+     if(j<moves.length)move.textContent=notation(history[j],moves[j].last);
+     li.append(move);
+   }
+   fragment.append(li);
  }
- const reading=!printer.hidden&&record.scrollTop>4;
- const oldTop=record.scrollTop,oldHeight=record.scrollHeight;
- const animate=recordReady&&common===printed.length&&moves.length===printed.length+1&&!reading&&!reducedMotion.matches;
- while(printed.length>common){record.firstElementChild?.remove();printed.pop();}
- for(let i=common;i<moves.length;i++){
-   const li=document.createElement('li'),num=document.createElement('span'),move=document.createElement('span');
-   num.className='record-no';num.textContent=String(i+1).padStart(2,'0');
-   move.className='record-move'+(history[i].turn===1?' red':'');
-   move.textContent=notation(history[i],moves[i].last);
-   li.append(num,move);record.prepend(li);printed.push(moves[i]);
-   if(animate){li.classList.add('printing');li.addEventListener('animationend',e=>{if(e.target===move)li.classList.remove('printing');});}
- }
- $('record-empty').hidden=moves.length>0;$('record-count').textContent=moves.length+' 步';
- record.scrollTop=reading?Math.max(0,oldTop+record.scrollHeight-oldHeight):0;
- recordReady=true;
+ record.replaceChildren(fragment);
+ $('record-empty').hidden=moves.length>0;
+ $('record-count').textContent=moves.length+' 步';
 }
 function render(){
  const s=current(),st=status(s),targets=selected<0?[]:legal(s,selected).map(m=>m[1]);
@@ -160,7 +156,7 @@ function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js?v=20261210.4',import.meta.url),{type:'module'});}catch(e){fail();return;}
+ try{worker=new Worker(new URL('./worker.js?v=20261210.5',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
  w.onmessage=e=>{
    if(id!==epoch||worker!==w)return;
@@ -192,11 +188,8 @@ for(const option of modeOptions)option.onchange=()=>{
 $('sound').onchange=()=>{audio.setEnabled($('sound').checked);if($('sound').checked){audio.unlock();audio.play('select');}store();};
 $('settings').onclick=()=>$('settings-dialog').showModal();
 $('close-settings').onclick=()=>$('settings-dialog').close();
-$('open-record').onclick=()=>setRecordVisible(printer.hidden);
-$('printer-toggle').onclick=()=>{setRecordVisible(false);$('open-record').focus();};
-printer.addEventListener('keydown',e=>{if(e.key==='Escape'&&!printer.hidden){e.preventDefault();setRecordVisible(false);$('open-record').focus();}});
-wideLayout.addEventListener('change',()=>setRecordVisible(wideLayout.matches));
-setRecordVisible(wideLayout.matches);
+$('open-record').onclick=()=>setRecordVisible(recordSection.hidden);
+$('close-record').onclick=()=>setRecordVisible(false);
 render();schedule();
 
 // Keep the service worker URL stable; its own cache version changes with assets.

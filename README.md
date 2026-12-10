@@ -1,6 +1,6 @@
 # 中国象棋 · Xiangqi
 
-轻量的网页中国象棋，原生 ES Modules + SVG + CSS，无第三方运行时依赖，无构建流程。设置控件使用公共样式库的固定版本副本。
+轻量的网页中国象棋，原生 ES Modules + SVG + CSS，无第三方运行时依赖，无构建流程。设置控件通过 CSS @import 使用公共样式库。
 
 ## 功能
 
@@ -8,7 +8,7 @@
 - 马腿、象眼、九宫、过河、炮架、将帅照面、自陷将军检查。
 - 将死、困毙均判负；长将、长捉等正式循环裁决暂未实现，重复三次提示协商。
 - 悔棋、翻转棋盘、合法落点、走法提示、棋谱及本地自动存档。
-- 固定视口棋盘，适配横竖屏与安全区；设置使用独立弹窗；棋谱采用固定高度的打印纸带：竖屏默认隐藏，通过工具栏按钮展开；横屏及宽屏默认显示在左侧，纸带独立滚动。
+- 固定视口棋盘，适配横竖屏与安全区；设置使用独立弹窗；棋谱默认隐藏，通过工具栏按钮在棋盘下方显示完整列表；仅查看棋谱时允许页面滚动。
 - 面对面双人模式，棋子、河界及上方玩家状态文字朝向各自；可关闭。
 - 对局结束后，在最终棋子动画结束时显示醒目的胜负提示，不遮挡棋盘。
 - 原生 Web Animations 棋子滑动，AI 最短 750 ms 思考节奏；支持系统减少动态效果设置。
@@ -59,4 +59,4 @@ npm test
 
 ## 公共样式
 
-`vendor/stylesheets/93e3231/` 中的 input.css、base.css、color.css 来自 [lsongdev/stylesheets@93e3231](https://github.com/lsongdev/stylesheets/tree/93e3231a50c4b61c72e984c83b319aebd683d9f1)（MIT），本地固定版本用于 Switch 和 Segmented，随 PWA 一起离线缓存。升级时复制同一提交的三个文件，并更新 HTML、Service Worker 的目录引用。普通按钮保留游戏自身的轻量样式。
+style.css 通过 CSS @import 引用 https://lsong.org/stylesheets/input.css，用于 Switch 和 Segmented，不在项目内复制公共样式。Service Worker 尽力缓存 input.css 及其依赖；首次加载未成功时，原生控件仍可使用。普通按钮保留游戏自身的轻量样式。

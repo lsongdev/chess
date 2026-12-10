@@ -1,3 +1,5 @@
+@import url("https://lsong.org/stylesheets/input.css");
+
 :root{color-scheme:light dark;--bg:#f4f2eb;--panel:#fffdf7;--ink:#24382e;--muted:#69766b;--line:#dcded4;--accent:#2f6651;--wood:#ecd0a0;--wood2:#f8e5c4}
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main{width:100%;max-width:760px;height:100vh;height:100dvh;margin:auto;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px;min-height:0}
@@ -33,46 +35,29 @@ dialog #level-wrap select{max-height:40px}
 html{scrollbar-gutter:auto}
 #settings-dialog{--color-primary:var(--accent);--color-focus:var(--accent);--color-text-muted:var(--muted);--color-border:var(--line);--color-surface-subtle:var(--bg);--color-on-primary:#fff;--switch-width:46px;--switch-height:28px;--segmented-font-size:13px;--segmented-bg:var(--bg)}
 dialog .segmented>label{margin:0;display:block}
-/* Receipt has its own bounded grid area; only deliberate opening changes
-   the portrait layout. Printing more moves never changes its size. */
-.game{position:relative}
-.game:has(.printer:not([hidden])){grid-template-rows:auto minmax(0,1fr) auto auto auto minmax(0,min(24dvh,180px))}
-.printer{grid-row:6;min-height:0;min-width:0;width:min(100%,300px);height:100%;justify-self:center;display:flex;flex-direction:column;align-items:stretch;color:#453d2d;isolation:isolate}
-.printer[hidden]{display:none}
+
+/* Keep the game at its original viewport size. Only the open record adds
+   document height; neither the board nor the game grid is resized. */
+html.record-open{height:auto;overflow-y:auto;overscroll-behavior-y:contain}
+html.record-open body{height:auto;overflow:visible;overscroll-behavior:auto}
 .controls button{min-width:0;white-space:nowrap;padding-inline:5px}
 #open-record[aria-expanded="true"]{background:var(--accent);color:#fff;border-color:transparent}
-.printer-slot{position:relative;z-index:1;flex:none;display:flex;align-items:center;justify-content:space-between;gap:4px;height:26px;padding:0 9px;border:0;border-radius:5px;background:#303b34;color:#f4efe3;font:500 12px/1 system-ui,sans-serif;box-shadow:0 2px 3px #0004;white-space:nowrap}
-.printer-slot small{font-size:9px;opacity:.75}
-.printer-slot::after{content:"";position:absolute;bottom:0;left:6px;right:6px;height:2px;border-radius:2px;background:#121914}
-.printer-arrow{font-size:12px;line-height:1}
-.printer-paper{position:relative;flex:1;min-height:0;margin:0 7px;padding:0 8px 1px;background:linear-gradient(90deg,#e5dac4,#fbf3df 5%,#fbf3df 95%,#e5dac4);box-shadow:0 2px 4px #0002;overflow:hidden;cursor:default}
-.printer-paper::after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:repeating-linear-gradient(135deg,transparent 0 3px,#b9ab9044 3px 5px);pointer-events:none}
-#record{list-style:none;margin:0;padding:0;max-height:100%;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;text-align:left;font:500 13px/24px ui-monospace,"SFMono-Regular",Consolas,monospace;font-variant-numeric:tabular-nums}
-#record li{display:flex;align-items:center;gap:7px;height:24px;overflow:hidden;white-space:nowrap;border-bottom:1px dashed #cdbfa6}
-#record .record-no{color:#81735c;min-width:3ch;text-align:right}
-#record .record-move{display:block;white-space:nowrap}
-#record .red{color:#a12722}
-#record-empty{font-size:11px;line-height:14px;padding-top:3px;color:#81735c}
-#record-empty[hidden]{display:none}
-#record li.printing{animation:paper-feed .24s ease-out both}
-#record li.printing .record-move{animation:ink-print .36s steps(8,end) both}
-@keyframes paper-feed{from{height:0;opacity:.5}to{height:24px;opacity:1}}
-@keyframes paper-feed-expanded{from{height:0;opacity:.5}to{height:24px;opacity:1}}
-@keyframes ink-print{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-@media(prefers-reduced-motion:reduce){#record li.printing,#record li.printing .record-move{animation:none}}
-
+#record-section{width:min(100%,760px);margin:0 auto;padding:16px max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line)}
+.record-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#record{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+#record li{display:grid;grid-template-columns:3ch 1fr 1fr;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.record-no{color:var(--muted);text-align:right;font-size:12px}
+.record-move{white-space:nowrap}
+.record-move.red{color:#a12722}
+@media(prefers-color-scheme:dark){.record-move.red{color:#efa49a}}
 @media (orientation:landscape) and (min-width:540px){
  main{max-width:1120px}
- .game,.game:has(.printer:not([hidden])){grid-template-columns:minmax(90px,1fr) minmax(0,2.4fr) minmax(90px,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:4px 10px}
- .board-stage{grid-column:2;grid-row:1/5;height:100%}
+ .game{grid-template-columns:minmax(90px,1fr) minmax(0,2.4fr) minmax(90px,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:4px 10px}
+ .board-stage{grid-column:2;grid-row:1/4;height:100%}
  .player{flex-wrap:wrap;max-width:180px}
  .player-status{margin-left:0;width:100%}
- #top-player{grid-column:1;grid-row:1;align-self:start;margin:0 auto}
- #bottom-player{grid-column:3;grid-row:2;align-self:end;margin:0 auto}
- .controls{grid-column:3;grid-row:3/5;flex-direction:column;align-items:stretch}
- .feedback{grid-column:1;grid-row:4;height:auto;min-height:2.6em;font-size:11px}
- .printer{grid-column:1;grid-row:2/4;width:100%;max-width:220px}
- .printer-paper{margin:0 3px;padding:0 5px 3px}
- #record{font-size:clamp(10px,1.6vw,13px)}
- #record li{gap:4px}
+ #top-player{grid-column:1;grid-row:1;align-self:start;margin-top:8px}
+ #bottom-player{grid-column:3;grid-row:1;align-self:end;margin-bottom:8px}
+ .controls{grid-column:3;grid-row:2/4;flex-direction:column;align-items:stretch}
+ .feedback{grid-column:1;grid-row:3;height:auto;min-height:2.6em;font-size:11px}
 }
