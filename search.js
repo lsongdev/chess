@@ -1,5 +1,5 @@
-import {legal,hasLegal,inCheck,apply} from './rules.js?v=20261210.5';
-import {evaluate,VALUES} from './evaluation.js?v=20261210.5';
+import {legal,hasLegal,inCheck,apply} from './rules.js?v=20261210.6';
+import {evaluate,VALUES} from './evaluation.js?v=20261210.6';
 
 export const LEVELS=Object.freeze({
  1:{maxDepth:1,timeMs:180,quiescence:false},

@@ -1,5 +1,5 @@
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.5';
-import {createSound,moveSound} from './sound.js?v=20261210.5';
+import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.6';
+import {createSound,moveSound} from './sound.js?v=20261210.6';
 const $=id=>document.getElementById(id);
 const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const side=c=>c===1?'红方':'黑方';
@@ -43,10 +43,20 @@ function notation(s,m){
 // The record is a normal document section, not a second game layout.
 const record=$('record'),recordSection=$('record-section');
 let recordedPosition=null;
+const boardElement=$('board');
+function syncRecordBounds(){
+ const bounds=boardElement.getBoundingClientRect();
+ recordSection.style.setProperty('--record-width',bounds.width+'px');
+ recordSection.style.setProperty('--record-left',(bounds.left+window.scrollX)+'px');
+}
+const boardResize=new ResizeObserver(syncRecordBounds);
+boardResize.observe(boardElement);
+window.addEventListener('resize',syncRecordBounds);
 function setRecordVisible(visible){
  recordSection.hidden=!visible;
  document.documentElement.classList.toggle('record-open',visible);
  $('open-record').setAttribute('aria-expanded',String(visible));
+ syncRecordBounds();
  if(visible)recordSection.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
  else{window.scrollTo(0,0);$('open-record').focus({preventScroll:true});}
 }
@@ -156,7 +166,7 @@ function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js?v=20261210.5',import.meta.url),{type:'module'});}catch(e){fail();return;}
+ try{worker=new Worker(new URL('./worker.js?v=20261210.6',import.meta.url),{type:'module'});}catch(e){fail();return;}
  const w=worker;
  w.onmessage=e=>{
    if(id!==epoch||worker!==w)return;
@@ -189,7 +199,6 @@ $('sound').onchange=()=>{audio.setEnabled($('sound').checked);if($('sound').chec
 $('settings').onclick=()=>$('settings-dialog').showModal();
 $('close-settings').onclick=()=>$('settings-dialog').close();
 $('open-record').onclick=()=>setRecordVisible(recordSection.hidden);
-$('close-record').onclick=()=>setRecordVisible(false);
 render();schedule();
 
 // Keep the service worker URL stable; its own cache version changes with assets.
