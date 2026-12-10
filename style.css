@@ -42,7 +42,14 @@ html.record-open{height:auto;overflow-y:auto;overscroll-behavior-y:contain}
 html.record-open body{height:auto;overflow:visible;overscroll-behavior:auto}
 .controls button{min-width:0;white-space:nowrap;padding-inline:5px}
 #open-record[aria-expanded="true"]{background:var(--accent);color:#fff;border-color:transparent}
-#record-section{width:var(--record-width,min(100%,560px));margin:0 auto;margin-left:var(--record-left,auto);padding:12px 0 max(20px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+/* Warm, restrained paper tones echo the wooden board without changing its layout. */
+#record-section{--paper:#f5e8ce;--paper-light:#fff6e4;--paper-ink:#503b29;--paper-muted:#826c50;--paper-line:#d8c4a4;width:var(--record-width,min(100%,560px));margin:0 auto max(20px,env(safe-area-inset-bottom));margin-left:var(--record-left,auto);padding:12px 12px 16px;color:var(--paper-ink);background:linear-gradient(115deg,var(--paper-light),var(--paper));border:1px solid var(--paper-line);border-radius:8px;box-shadow:0 2px 5px #79533312}
+#record-section .muted,#record-section .record-no,#record-count{color:var(--paper-muted)}
+#record-count{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#record-section .record-header{padding-bottom:8px;border-bottom:1px solid var(--paper-line)}
+#record-section #record li{border-color:var(--paper-line)}
+#record-section #record li:last-child{border-bottom:0}
+@media(prefers-color-scheme:dark){#record-section{--paper:#40362b;--paper-light:#4b4032;--paper-ink:#f2e4cc;--paper-muted:#c5b396;--paper-line:#64533e}}
 .record-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #record{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
 #record li{display:grid;grid-template-columns:3ch minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -60,7 +67,7 @@ html.record-open body{height:auto;overflow:visible;overscroll-behavior:auto}
  .player{flex-wrap:wrap;max-width:180px}
  .player-status{margin-left:0;width:100%}
  #top-player{grid-column:1;grid-row:1;align-self:start;margin:0 auto}
- #bottom-player{grid-column:3;grid-row:1;align-self:end;margin:0 auto}
+ #bottom-player{grid-column:3;grid-row:1;align-self:start;margin:0 auto}
  .controls{grid-column:3;grid-row:2/4;flex-direction:column;align-items:stretch;margin:0 auto;align-self:end;max-width:180px}
  .feedback{grid-column:1;grid-row:3;height:auto;min-height:2.6em;font-size:11px;margin:0 auto;align-self:end;max-width:180px}
 }

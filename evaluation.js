@@ -1,4 +1,4 @@
-import {color,pseudoFrom,rays} from './rules.js?v=20261210.6';
+import {color,pseudoFrom,rays} from './rules.js?v=20261210.7';
 
 // Values are expressed in centipawns; king scores are handled by search.
 export const VALUES={k:0,r:900,c:450,h:430,e:210,a:210,p:100,'.':0};
