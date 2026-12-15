@@ -75,7 +75,9 @@ function render(){
  const lock=!!phase||finished||(ai()&&s.turn!==human);
  const moves=!lock&&$('show').checked?(xq?selected<0?[]:game.legal(s,selected).map(m=>m[1]):game.legal(s)):[];
  const targets=new Set(moves);
- const top=xq?(flipped?1:-1):(flipped?-1:1);
+ // In AI games the seat belongs to the player, not to the board orientation.
+ const boardFlipped=flipped!==(xq&&ai()&&human===-1);
+ const top=ai()?-human:xq?(flipped?1:-1):(flipped?-1:1);
  const last=Array.isArray(s.last)?s.last:Number.isInteger(s.last)?[s.last]:[];
  const suggested=Array.isArray(hint)?hint:Number.isInteger(hint)?[hint]:[];
  const counts=[0,0];
@@ -87,7 +89,7 @@ function render(){
    target:targets.has(i),last:last.includes(i),selected:i===selected,checked:xq&&st.check&&s.board[i]===(s.turn===1?'K':'k'),
    suggest:suggested.includes(i),blocked:lock||(!xq&&!!p),opposite:facing()&&p?.color===top};
  });
- view.render({kind:xq?'xiangqi':game.surface,size:game.size,flipped,facing:facing(),points,title:game.title+'棋盘'});
+ view.render({kind:xq?'xiangqi':game.surface,size:game.size,flipped:boardFlipped,facing:facing(),points,title:game.title+'棋盘'});
  const winner=finished?(st.winner?side(st.winner)+'获胜':'平局'):'';
  const activeLabel=phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':st.check?'被将军':'行棋';
  for(const [id,c] of [['top-player',top],['bottom-player',-top]]){
