@@ -1,12 +1,24 @@
 // Keep this version in sync with all browser asset URLs.
-const VERSION='20261210.7';
+const LEGACY='20261210.7';
+const VERSION='20261216.1';
 const SCOPE=self.registration.scope;
 const PREFIX='xiangqi-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
-const versioned=['style.css','app.js','engine.js','rules.js','evaluation.js','search.js','worker.js','sound.js','icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'];
+const versioned=['engine.js','rules.js','evaluation.js','search.js','worker.js','sound.js','icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'];
 const url=path=>new URL(path,SCOPE).href;
 const entry=url('index.html');
-const assets=new Set(versioned.map(path=>url(path+'?v='+VERSION)));
+const games=['reversi','gomoku','go'];
+const gameEntries=new Map(games.flatMap(game=>{
+ const path='games/'+game+'/';
+ return [[url(path),url(path+'index.html')],[url(path+'index.html'),url(path+'index.html')]];
+}));
+const assets=new Set([
+ ...versioned.map(path=>url(path+'?v='+LEGACY)),
+ ...['style.css','app.js'].map(path=>url(path+'?v='+VERSION)),
+ ...['grid.js','match.js','game-list.js','stone-worker.js','stone-sound.js','stones.css','board-app.js'].map(path=>url('shared/'+path)),
+ ...games.flatMap(game=>['index.html','icon.svg','game.js'].map(path=>url('games/'+game+'/'+path))),
+ url('games/reversi/engine.js')
+]);
 const sharedStyles=new Set(['input.css','base.css','color.css'].map(path=>'https://lsong.org/stylesheets/'+path));
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -43,10 +55,11 @@ self.addEventListener('fetch',event=>{
   return;
  }
  if(target.origin!==new URL(SCOPE).origin)return;
- if(request.mode==='navigate'&&(target.pathname===new URL(SCOPE).pathname||target.pathname===new URL(entry).pathname)){
+ const page=target.pathname===new URL(SCOPE).pathname||target.pathname===new URL(entry).pathname?entry:gameEntries.get(target.origin+target.pathname);
+ if(request.mode==='navigate'&&page){
   event.respondWith((async()=>{
    try{const response=await fetch(request,{cache:'no-cache'});if(response.ok)return response;}catch{}
-   return (await caches.open(CACHE)).match(entry);
+   return (await caches.open(CACHE)).match(page);
   })());
  }else if(assets.has(request.url)){
   event.respondWith((async()=>{

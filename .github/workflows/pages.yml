@@ -26,7 +26,7 @@ jobs:
       - run: |
           mkdir -p public
           cp index.html style.css app.js engine.js rules.js evaluation.js search.js worker.js sound.js icon.svg manifest.webmanifest sw.js public/
-          cp -r icons public/
+          cp -r icons games shared public/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

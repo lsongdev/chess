@@ -1,3 +1,4 @@
+import { openSearch, undoHistory } from './shared/match.js';
 import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.7';
 import {createSound,moveSound} from './sound.js?v=20261210.7';
 const $=id=>document.getElementById(id);
@@ -166,29 +167,27 @@ function compute(kind){
  cancel();const s=current(),id=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
  const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
- try{worker=new Worker(new URL('./worker.js?v=20261210.7',import.meta.url),{type:'module'});}catch(e){fail();return;}
- const w=worker;
- w.onmessage=e=>{
-   if(id!==epoch||worker!==w)return;
-   w.terminate();worker=null;
-   const m=legal(s).find(x=>sameMove(x,e.data.move));
-   if(!m){fail();return;}
-   // Search starts immediately; only the presentation has a minimum think time.
-   const delay=kind==='ai'?Math.max(0,750-(performance.now()-started)):0;
-   timer=setTimeout(()=>{
-     if(id!==epoch||current()!==s)return;
-     timer=null;
-     if(kind==='ai')play(m);
-     else{cancel();hint=m;selected=m[0];$('message').textContent='建议：'+notation(s,m);render();}
-   },delay);
- };
- w.onerror=fail;
- w.postMessage({s,level:kind==='hint'?3:Number($('level').value),history:history.slice(0,-1)});
+ try{
+   const w=openSearch(new URL('./worker.js?v=20261210.7',import.meta.url),{s,level:kind==='hint'?3:Number($('level').value),history:history.slice(0,-1)},data=>{
+     if(id!==epoch||worker!==w)return;
+     worker=null;
+     const m=legal(s).find(x=>sameMove(x,data.move));
+     if(!m){fail();return;}
+     const delay=kind==='ai'?Math.max(0,750-(performance.now()-started)):0;
+     timer=setTimeout(()=>{
+       if(id!==epoch||current()!==s)return;
+       timer=null;
+       if(kind==='ai')play(m);
+       else{cancel();hint=m;selected=m[0];$('message').textContent='建议：'+notation(s,m);render();}
+     },delay);
+   },fail);
+   worker=w;
+ }catch{fail();}
 }
 function schedule(){if(!phase&&ai()&&current().turn===-1&&!status(current()).over)compute('ai');}
 function reset(){cancel();history=[initial()];selected=-1;hint=null;$('message').textContent='';render();}
 $('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前棋局将被清除。')){audio.unlock();audio.play('new');reset();}};
-$('undo').onclick=()=>{audio.play('undo');cancel();const n=ai()&&current().turn===1?2:1;history=history.slice(0,Math.max(1,history.length-n));selected=-1;hint=null;$('message').textContent='';render();schedule();};
+$('undo').onclick=()=>{audio.play('undo');cancel();history=undoHistory(history,ai()?1:null);selected=-1;hint=null;$('message').textContent='';render();schedule();};
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('hint').onclick=()=>compute('hint');
 for(const option of modeOptions)option.onchange=()=>{

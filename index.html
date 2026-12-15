@@ -13,11 +13,11 @@
 <meta name="description" content="轻量、无依赖的中国象棋游戏">
 <title>中国象棋 · Xiangqi</title>
 <link rel="icon" href="./icon.svg?v=20261210.7">
-<link rel="stylesheet" href="./style.css?v=20261210.7">
+<link rel="stylesheet" href="./style.css?v=20261216.1">
 </head>
 <body>
 <main>
-<header><h1>中国象棋</h1><div class="header-actions"><span id="count"></span><button id="settings" type="button" aria-haspopup="dialog">设置</button><button id="new" type="button">新对局</button></div></header>
+<header><h1>中国象棋</h1><div class="header-actions"><span id="count"></span><details class="other-games"><summary>棋类</summary><nav aria-label="切换棋类"><a href="./games/reversi/">黑白棋</a><a href="./games/gomoku/">五子棋</a><a href="./games/go/">围棋</a></nav></details><button id="settings" type="button" aria-haspopup="dialog">设置</button><button id="new" type="button">新对局</button></div></header>
 <div class="game-shell"><section class="game" aria-label="棋局">
 <div class="player" id="top-player"><span class="player-dot"></span><strong class="player-name"></strong><span class="player-status"></span></div>
 <div class="board-stage"><div class="board" id="board" aria-label="中国象棋棋盘"></div></div>
@@ -42,5 +42,5 @@
 <p class="muted">红方先行。点击棋子，再点击落点。棋局自动保存在本机。</p>
 <p class="muted"><a href="https://github.com/lsongdev/chess">GitHub</a></p>
 </dialog>
-<script type="module" src="./app.js?v=20261210.7"></script>
+<script type="module" src="./app.js?v=20261216.1"></script>
 </body></html>

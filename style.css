@@ -75,3 +75,10 @@ html.record-open body{height:auto;overflow:visible;overscroll-behavior:auto}
  .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
  .controls button{padding:4px 2px;font-size:11px}
 }
+
+.other-games{position:relative}
+.other-games summary{list-style:none;white-space:nowrap;font-size:12px;padding:5px 7px;border:1px solid currentColor;border-radius:5px;cursor:pointer}
+.other-games summary::-webkit-details-marker{display:none}
+.other-games nav{position:absolute;right:0;top:calc(100% + 5px);z-index:12;min-width:98px;box-shadow:0 8px 22px #181f2260;background:#f4f3ed;color:#263a31;border:1px solid #b5c2b0;border-radius:7px;padding:4px}
+.other-games nav a{display:block;white-space:nowrap;padding:8px;border-radius:4px;text-decoration:none}
+.other-games nav a:hover,.other-games nav a:focus-visible{background:#e5eadf}
