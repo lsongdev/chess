@@ -219,9 +219,11 @@ async function changeGame(id,{navigate=false}={}){
   $('facing').checked=saved.facing!==false;
   $('rules-text').textContent=game.help+' 棋局自动保存在本机。';
   for(const link of document.querySelectorAll('[data-game-link]')){
-   if(link.dataset.gameLink===id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+   const active=link.dataset.gameLink===id;
+   link.classList.toggle('active',active);
+   if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   }
-  $('game-menu').open=false;setRecordVisible(false,{focus:false});render();schedule();
+  setRecordVisible(false,{focus:false});render();schedule();
  }catch(error){
   if(token!==routeEpoch)return;phase=null;$('message').textContent='棋盘加载失败，请刷新再试。';console.error(error);
  }
@@ -231,7 +233,7 @@ for(const link of document.querySelectorAll('[data-game-link]')){
  link.href=routingURL(link.dataset.gameLink).href;
  link.addEventListener('click',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return;
-  e.preventDefault();$('game-menu').open=false;changeGame(link.dataset.gameLink,{navigate:true});
+  e.preventDefault();changeGame(link.dataset.gameLink,{navigate:true});
  });
 }
 window.addEventListener('popstate',()=>changeGame(readRoute()));

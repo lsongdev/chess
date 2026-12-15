@@ -1,8 +1,8 @@
 // Keep this version in sync with all browser asset URLs.
 const LEGACY='20261210.7';
 const UI='20261216.2';
-const APP='20261216.3';
-const VERSION='20261216.4';
+const BOARD='20261216.4';
+const VERSION='20261216.5';
 const SCOPE=self.registration.scope;
 const PREFIX='xiangqi-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
@@ -16,13 +16,13 @@ const gameEntries=new Map(games.flatMap(game=>{
 }));
 const assets=new Set([
  ...versioned.map(path=>url(path+'?v='+LEGACY)),
- url('style.css?v='+UI),url('app.js?v='+APP),url('shared/board-view.css?v='+VERSION),
+ url('style.css?v='+VERSION),url('app.js?v='+VERSION),url('shared/board-view.css?v='+BOARD),
  ...['board-view.js','xiangqi-adapter.js','match.js'].map(path=>url('shared/'+path)),
  ...['game-list.js','game-worker.js'].map(path=>url('shared/'+path+'?v='+UI)),
  ...games.flatMap(game=>['index.html','icon.svg','game.js'].map(path=>url('games/'+game+'/'+path))),
  url('games/reversi/engine.js')
 ]);
-const sharedStyles=new Set(['input.css','base.css','color.css'].map(path=>'https://lsong.org/stylesheets/'+path));
+const sharedStyles=new Set(['input.css','navbar.css','button.css','base.css','color.css'].map(path=>'https://lsong.org/stylesheets/'+path));
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
