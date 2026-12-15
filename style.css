@@ -93,7 +93,11 @@ html.record-open body{height:auto;overflow:visible;overscroll-behavior:auto}
 .chess-navbar .button-link{min-height:36px;--button-font-size:14px}
 .chess-navbar .header-actions{grid-area:actions;justify-self:end}
 @media(max-width:510px){
- .chess-navbar{grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"title actions" "nav nav";gap:1px 8px}
- .chess-navbar .game-links{gap:12px}
- .chess-navbar .button-link{--button-font-size:13px}
+ .chess-navbar{grid-template-columns:minmax(max-content,1fr) max-content minmax(0,max-content);gap:5px}
+ .chess-navbar h1{font-size:clamp(14px,4vw,18px)}
+ .chess-navbar #count{display:none}
+ .chess-navbar .header-actions{gap:4px}
+ .chess-navbar .header-actions button{padding-inline:5px;font-size:12px;white-space:nowrap}
+ .chess-navbar .game-links:last-of-type{gap:4px;min-width:0;overflow-x:auto;justify-content:safe flex-end}
+ .chess-navbar .button-link{--button-font-size:12px;flex:none}
 }

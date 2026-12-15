@@ -3,7 +3,8 @@ const LEGACY='20261210.7';
 const UI='20261216.2';
 const BOARD='20261216.4';
 const APP='20261216.5';
-const VERSION='20261216.6';
+const ICONS='20261216.6';
+const VERSION='20261216.7';
 const SCOPE=self.registration.scope;
 const PREFIX='xiangqi-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
@@ -18,7 +19,7 @@ const gameEntries=new Map(games.flatMap(game=>{
 const assets=new Set([
  ...versioned.map(path=>url(path+'?v='+LEGACY)),
  url('style.css?v='+VERSION),url('app.js?v='+APP),url('shared/board-view.css?v='+BOARD),
- ...['icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'].map(path=>url(path+'?v='+VERSION)),
+ ...['icon.svg','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png'].map(path=>url(path+'?v='+ICONS)),
  ...['board-view.js','xiangqi-adapter.js','match.js'].map(path=>url('shared/'+path)),
  ...['game-list.js','game-worker.js'].map(path=>url('shared/'+path+'?v='+UI)),
  ...games.flatMap(game=>['index.html','icon.svg','game.js'].map(path=>url('games/'+game+'/'+path))),
