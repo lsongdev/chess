@@ -1,0 +1,28 @@
+.board .river[hidden]{display:none}
+.board.board-view-square{
+  aspect-ratio:1;
+  width:min(100cqw,100cqh,560px);
+  justify-self:center;
+}
+.board .point{width:var(--point-width,10.1%)}
+.board.board-view-cell .point{border-radius:2px}
+.board-view-square .point .stone{
+  width:88%;height:88%;border:1px solid #1c1a16;
+  box-shadow:0 2px 3px #37230e63;
+}
+.board-view-cell .point .stone{width:77%;height:77%}
+.board-view-square .stone.stone-black{
+  background:radial-gradient(circle at 33% 22%,#4c4b47,#171914 72%);
+}
+.board-view-square .stone.stone-white{
+  border-color:#c2b39c;
+  background:radial-gradient(circle at 33% 22%,#fffdf3,#ded4bc 80%);
+}
+.board-view-square .point.last:has(.stone){
+  box-shadow:none;
+}
+.board-view-square .point.last:has(.stone)::before{
+  content:"";position:absolute;z-index:1;width:18%;aspect-ratio:1;
+  border-radius:50%;background:#ce8240;box-shadow:0 0 0 1px #84512955;
+}
+.board-view-square .point.blocked{cursor:default}

@@ -82,3 +82,9 @@ html.record-open body{height:auto;overflow:visible;overscroll-behavior:auto}
 .other-games nav{position:absolute;right:0;top:calc(100% + 5px);z-index:12;min-width:98px;box-shadow:0 8px 22px #181f2260;background:#f4f3ed;color:#263a31;border:1px solid #b5c2b0;border-radius:7px;padding:4px}
 .other-games nav a{display:block;white-space:nowrap;padding:8px;border-radius:4px;text-decoration:none}
 .other-games nav a:hover,.other-games nav a:focus-visible{background:#e5eadf}
+
+[hidden]{display:none!important}
+.other-games a[aria-current=page]{background:#e5eadf;font-weight:700}
+.player.white-stone .player-dot{background:#fff8e9;border:1px solid #938879}
+@media(max-width:350px){.controls{gap:3px}.controls button{font-size:12px;padding-inline:3px;white-space:nowrap}}
+.player.white-stone.winner,.result.white-win{background:#eee9dc;color:#35413a;border-color:#b8ad93}

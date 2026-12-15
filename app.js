@@ -1,206 +1,249 @@
-import { openSearch, undoHistory } from './shared/match.js';
-import {initial,color,legal,apply,status,replay,sameMove} from './engine.js?v=20261210.7';
-import {createSound,moveSound} from './sound.js?v=20261210.7';
+import {openSearch,undoHistory} from './shared/match.js';
+import {loadGame, gameNames} from './shared/game-list.js?v=20261216.2';
+import {createBoardView} from './shared/board-view.js';
+import {createSound} from './sound.js?v=20261210.7';
+
 const $=id=>document.getElementById(id);
-const names={R:'車',H:'馬',E:'相',A:'仕',K:'帥',C:'炮',P:'兵',r:'車',h:'馬',e:'象',a:'士',k:'將',c:'砲',p:'卒'};
-const side=c=>c===1?'红方':'黑方';
-const key='xiangqi.v1';
-let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
-let history=replay(Array.isArray(saved.moves)?saved.moves:[]),selected=-1,flipped=!!saved.flipped,hint=null,worker=null,phase=null,timer=null,motion=null,epoch=0;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let mode=saved.mode==='local'?'local':'ai';
+const root=new URL('./',import.meta.url);
+const recordSection=$('record-section'), boardElement=$('board');
+const view=createBoardView(boardElement,select);
 const modeOptions=[...document.querySelectorAll('input[name="mode"]')];
-for(const option of modeOptions)option.checked=option.value===mode;
-$('level').value=['1','2','3','4'].includes(saved.level)?saved.level:'2';
-$('show').checked=saved.show!==false;
-$('sound').checked=saved.sound!==false;
 const audio=createSound();
-audio.setEnabled($('sound').checked);
-// iOS requires audio activation from a trusted gesture, not a worker or timer.
 for(const type of ['pointerup','touchend','click','keydown']){
- document.addEventListener(type,event=>{if(event.isTrusted)audio.unlock();},{capture:true,passive:true});
+ document.addEventListener(type,e=>{if(e.isTrusted)audio.unlock();},{capture:true,passive:true});
 }
-$('facing').checked=saved.facing!==false;
-const facing=()=>!ai()&&$('facing').checked;
-const current=()=>history[history.length-1];
+const storageKey=id=>id==='xiangqi'?'xiangqi.v1':'chess.match.'+id+'.v1';
+const load=id=>{try{return JSON.parse(localStorage.getItem(storageKey(id)))||{};}catch{return {};}};
+let game,history=[],mode='ai',human=1,flipped=false,selected=-1,hint=null,message='';
+let worker,timer,motion,phase,epoch=0,routeEpoch=0,recorded=null;
+const current=()=>history.at(-1);
+const isXiangqi=()=>game?.id==='xiangqi';
 const ai=()=>mode==='ai';
-function store(){try{localStorage.setItem(key,JSON.stringify({moves:history.slice(1).map(s=>s.last),mode,level:$('level').value,show:$('show').checked,sound:$('sound').checked,facing:$('facing').checked,flipped}));}catch{}}
-function svg(){
- let lines='';for(let y=0;y<10;y++)lines+='<path d="M40 '+(40+y*50)+'H440"/>';
- for(let x=0;x<9;x++){const a=40+x*50;lines+='<path d="M'+a+' 40V'+(x===0||x===8?490:240)+(x===0||x===8?'':'M'+a+' 290V490')+'"/>';}
- return '<svg viewBox="0 0 480 530" aria-hidden="true"><g fill="none" stroke="#795333" stroke-width="1.4">'+lines+'<path d="M190 40L290 140M290 40L190 140M190 390L290 490M290 390L190 490"/></g></svg>';
+const facing=()=>!ai()&&$('facing').checked;
+const side=c=>game.side?.(c)||(c===1?'黑棋':'白棋');
+const status=s=>game.status?.(s)||{over:s.over,winner:s.winner,check:false};
+const sameMove=(a,b)=>Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&a.every((v,i)=>v===b[i]):a===b;
+const coord=i=>i==='pass'?'停一手':'ABCDEFGHJKLMNOPQRSTUVWXYZ'[i%game.size]+(Math.floor(i/game.size)+1);
+const notation=(s,m)=>game.notation?.(s,m)??coord(m);
+function store(){
+ if(!game)return;
+ try{localStorage.setItem(storageKey(game.id),JSON.stringify({
+  moves:history.slice(1).map(s=>s.last),mode,human,level:isXiangqi()?$('level').value:Number($('level').value),
+  show:$('show').checked,hints:$('show').checked,sound:$('sound').checked,facing:$('facing').checked,flipped
+ }));}catch{}
 }
-$('board').innerHTML=svg()+'<div class="river" aria-hidden="true"><span id="river-left"></span><span id="river-right"></span></div>';
-const buttons=Array.from({length:90},(_,i)=>{const b=document.createElement('button');b.type='button';b.className='point';b.style.left=(40+i%9*50)/480*100+'%';b.style.top=(40+Math.floor(i/9)*50)/530*100+'%';b.addEventListener('click',()=>select(flipped?89-i:i));$('board').append(b);return b;});
-function notation(s,m){
- const [f,t]=m,p=s.board[f],c=color(p),x=f%9,y=Math.floor(f/9),u=t%9,v=Math.floor(t/9);
- const num=n=>c===1?'一二三四五六七八九'[n-1]:String(n);
- const file=x=>num(c===1?9-x:x+1);
- const peers=s.board.map((q,i)=>q===p&&i%9===x?i:-1).filter(i=>i>=0).sort((a,b)=>c*(a-b));
- const prefix=peers.length===2?(peers[0]===f?'前':'后')+names[p]:peers.length===3?['前','中','后'][peers.indexOf(f)]+names[p]:names[p]+file(x);
- const action=y===v?'平':(v-y)*c<0?'进':'退';
- return prefix+action+(y===v||'hea'.includes(p.toLowerCase())?file(u):num(Math.abs(y-v)));
-}
-// The record is a normal document section, not a second game layout.
-const record=$('record'),recordSection=$('record-section');
-let recordedPosition=null;
-const boardElement=$('board');
 function syncRecordBounds(){
  const bounds=boardElement.getBoundingClientRect();
  recordSection.style.setProperty('--record-width',bounds.width+'px');
  recordSection.style.setProperty('--record-left',(bounds.left+window.scrollX)+'px');
 }
-const boardResize=new ResizeObserver(syncRecordBounds);
-boardResize.observe(boardElement);
+new ResizeObserver(syncRecordBounds).observe(boardElement);
 window.addEventListener('resize',syncRecordBounds);
-function setRecordVisible(visible){
+function setRecordVisible(visible,{focus=true}={}){
  recordSection.hidden=!visible;
  document.documentElement.classList.toggle('record-open',visible);
  $('open-record').setAttribute('aria-expanded',String(visible));
  syncRecordBounds();
  if(visible)recordSection.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
- else{window.scrollTo(0,0);$('open-record').focus({preventScroll:true});}
+ else{window.scrollTo(0,0);if(focus)$('open-record').focus({preventScroll:true});}
 }
 function renderRecord(){
- if(recordedPosition===current())return;
- recordedPosition=current();
- const moves=history.slice(1),fragment=document.createDocumentFragment();
+ if(recorded===current())return;
+ recorded=current();const moves=history.slice(1),fragment=document.createDocumentFragment();
  for(let i=0;i<moves.length;i+=2){
-   const li=document.createElement('li'),num=document.createElement('span');
-   num.className='record-no';num.textContent=String(i/2+1);
-   li.append(num);
-   for(let j=i;j<i+2;j++){
-     const move=document.createElement('span');
-     move.className='record-move'+(j%2===0?' red':'');
-     if(j<moves.length)move.textContent=notation(history[j],moves[j].last);
-     li.append(move);
-   }
-   fragment.append(li);
+  const li=document.createElement('li'),num=document.createElement('span');
+  num.className='record-no';num.textContent=String(i/2+1);li.append(num);
+  for(let j=i;j<i+2;j++){
+   const col=document.createElement('span');col.className='record-move'+(history[j]?.turn===1&&isXiangqi()?' red':'');
+   if(j<moves.length)col.textContent=notation(history[j],moves[j].last);
+   li.append(col);
+  }
+  fragment.append(li);
  }
- record.replaceChildren(fragment);
+ $('record').replaceChildren(fragment);
  $('record-empty').hidden=moves.length>0;
  $('record-count').textContent=moves.length+' 步';
 }
-function render(){
- const s=current(),st=status(s),targets=selected<0?[]:legal(s,selected).map(m=>m[1]);
- const top=flipped?1:-1;
- const finished=st.over&&phase!=='move';
- const left=$('river-left'),right=$('river-right');
- left.textContent=flipped?'漢 界':'楚 河';
- right.textContent=flipped?'楚 河':'漢 界';
- right.classList.toggle('opposite',facing());
- $('result').hidden=!finished;
- $('result').classList.toggle('black-win',finished&&st.winner===-1);
- $('result-title').textContent=finished?side(st.winner)+'获胜！':'';
- $('result-detail').textContent=finished?(st.check?'将死':'困毙')+' · '+(history.length-1)+' 步':'';
- $('message').hidden=finished;
- $('board').classList.toggle('finished',finished);
- const message=finished?side(st.winner)+'获胜 · '+(st.check?'将死':'困毙'):phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':(st.check?'被将军':'行棋');
- for(const [id,c] of [['top-player',top],['bottom-player',-top]]){
-   const el=$(id),active=s.turn===c&&!st.over&&phase!=='move';
-   el.classList.toggle('opposite',id==='top-player'&&facing());
-   el.classList.toggle('active',active);
-   el.classList.toggle('winner',finished&&st.winner===c);
-   el.classList.toggle('loser',finished&&st.winner!==c);
-   el.classList.toggle('black',c===-1);
-   el.querySelector('.player-name').textContent=side(c)+(ai()&&c===-1?' · 电脑':'');
-   el.querySelector('.player-status').textContent=finished?(st.winner===c?'胜利':'落败'):phase==='move'?'落子中…':active?message:'等待';
- }
- $('status').textContent=finished?message:side(s.turn)+(phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':'行棋'+(st.check?' · 将军':''));
- $('count').textContent='第 '+(Math.floor((history.length-1)/2)+1)+' 回合';
- $('level-wrap').hidden=!ai();$('facing-wrap').hidden=ai();
- $('undo').disabled=history.length<2;$('hint').disabled=!!phase||st.over;
- $('flip').disabled=phase==='move';
- for(const option of modeOptions)option.disabled=phase==='move';
- $('level').disabled=phase==='move';
- for(const id of ['show','facing'])$(id).disabled=phase==='move';
- $('board').setAttribute('aria-busy',String(!!phase));
- buttons.forEach((b,j)=>{const i=flipped?89-j:j,p=s.board[i];b.className='point';b.replaceChildren();
- if(p!=='.'){const span=document.createElement('span');span.className='piece'+(color(p)===1?' red':'');const label=document.createElement('span');label.className='piece-label';label.textContent=names[p];if(facing()&&color(p)===(flipped?1:-1))label.classList.add('opposite');span.append(label);b.append(span);}
- b.setAttribute('aria-label',(p==='.'?'空位':side(color(p))+names[p])+' '+String.fromCharCode(97+i%9)+(9-Math.floor(i/9)));
- b.setAttribute('aria-pressed',String(i===selected));
- if(i===selected)b.classList.add('selected');
- if(s.last?.includes(i))b.classList.add('last');
- if($('show').checked&&targets.includes(i))b.classList.add('target');
- if(st.check&&p===(s.turn===1?'K':'k'))b.classList.add('checked');
- if(hint?.includes(i))b.classList.add('suggest');
- });
- renderRecord();
- const repeats=history.filter(p=>p.turn===s.turn&&p.board.join('')===s.board.join('')).length;
- if(repeats>=3&&!st.over)$('message').textContent='局面重复三次，请双方协商处理（暂不自动裁定长将、长捉）。';
- store();
+function piece(s,i){
+ if(isXiangqi())return game.piece(s,i);
+ return s.board[i]?{name:'',color:s.board[i]}:null;
 }
-// Every async action belongs to one generation. Undo, restart and mode changes
-// invalidate pending worker results, pacing timers and animations together.
+function render(){
+ const s=current();if(!s)return;
+ const xq=isXiangqi(), st=status(s),finished=st.over&&phase!=='move';
+ const lock=!!phase||finished||(ai()&&s.turn!==human);
+ const moves=!lock&&$('show').checked?(xq?selected<0?[]:game.legal(s,selected).map(m=>m[1]):game.legal(s)):[];
+ const targets=new Set(moves);
+ const top=xq?(flipped?1:-1):(flipped?-1:1);
+ const last=Array.isArray(s.last)?s.last:Number.isInteger(s.last)?[s.last]:[];
+ const suggested=Array.isArray(hint)?hint:Number.isInteger(hint)?[hint]:[];
+ const counts=[0,0];
+ if(!xq)for(const owner of s.board){if(owner)counts[owner===1?0:1]++;}
+ const points=s.board.map((_,i)=>{
+  const p=piece(s,i);
+  const location=xq?String.fromCharCode(97+i%9)+(9-Math.floor(i/9)):coord(i);
+  return {label:(p?side(p.color)+p.name:targets.has(i)?'可落子':'空位')+' '+location,name:p?.name,color:p?.color??0,
+   target:targets.has(i),last:last.includes(i),selected:i===selected,checked:xq&&st.check&&s.board[i]===(s.turn===1?'K':'k'),
+   suggest:suggested.includes(i),blocked:lock||(!xq&&!!p),opposite:facing()&&p?.color===top};
+ });
+ view.render({kind:xq?'xiangqi':game.surface,size:game.size,flipped,facing:facing(),points,title:game.title+'棋盘'});
+ const winner=finished?(st.winner?side(st.winner)+'获胜':'平局'):'';
+ const activeLabel=phase==='ai'?'思考中…':phase==='hint'?'分析走法…':phase==='move'?'落子中…':st.check?'被将军':'行棋';
+ for(const [id,c] of [['top-player',top],['bottom-player',-top]]){
+  const el=$(id),active=s.turn===c&&!st.over&&phase!=='move';
+  el.classList.toggle('opposite',id==='top-player'&&facing());
+  el.classList.toggle('active',active);
+  el.classList.toggle('winner',finished&&st.winner===c);
+  el.classList.toggle('loser',finished&&!!st.winner&&st.winner!==c);
+  el.classList.toggle('black',xq&&c===-1||!xq&&c===1);
+  el.classList.toggle('white-stone',!xq&&c===-1);
+  el.querySelector('.player-name').textContent=side(c)+(ai()?c===human?' · 你':' · 电脑':'')+(xq?'':'　'+counts[c===1?0:1]);
+  el.querySelector('.player-status').textContent=finished?(st.winner?st.winner===c?'胜利':'落败':'平局'):active?activeLabel:'等待';
+ }
+ $('result').hidden=!finished;$('message').hidden=finished;
+ $('result').classList.toggle('black-win',finished&&(xq?st.winner===-1:st.winner!==-1));
+ $('result').classList.toggle('white-win',finished&&!xq&&st.winner===-1);
+ $('result-title').textContent=finished?winner:'';
+ $('result-detail').textContent=finished?(s.detail||(xq?(st.check?'将死':'困毙')+' · ':'')+(history.length-1)+' 步'):'';
+ $('status').textContent=finished?winner:side(s.turn)+activeLabel;
+ $('count').textContent=xq?'第 '+(Math.floor((history.length-1)/2)+1)+' 回合':'第 '+history.length+' 手';
+ $('level-wrap').hidden=!ai();$('color-wrap').hidden=!ai();$('facing-wrap').hidden=ai();
+ $('undo').disabled=history.length<2;$('hint').disabled=!!phase||st.over;
+ $('flip').disabled=phase==='move';$('pass').hidden=!game.canPass;
+ $('pass').disabled=lock;
+ boardElement.classList.toggle('finished',finished);
+ boardElement.setAttribute('aria-busy',String(!!phase));
+ const repeats=xq&&history.filter(p=>p.turn===s.turn&&p.board.join('')===s.board.join('')).length>=3;
+ $('message').textContent=message||s.detail||(repeats&&!st.over?'局面重复三次，请双方协商处理。':'');
+ renderRecord();store();
+}
 function cancel(){
  epoch++;worker?.terminate();worker=null;clearTimeout(timer);timer=null;
  motion?.cancel();motion=null;phase=null;
+ for(const node of boardElement.querySelectorAll('.moving'))node.classList.remove('moving');
 }
-const point=i=>buttons[flipped?89-i:i];
 function play(m){
+ const before=current(),after=game.apply(before,m);if(!after)return false;
  cancel();
- const from=point(m[0]).getBoundingClientRect();
- const to=point(m[1]).getBoundingClientRect();
- const captured=current().board[m[1]]!=='.';
- history.push(apply(current(),m));selected=-1;hint=null;$('message').textContent='';
- phase='move';render();
- const id=epoch;
- const done=()=>{if(id!==epoch)return;motion=null;phase=null;audio.play(moveSound(captured,status(current()),ai()));render();schedule();};
- const piece=point(m[1]).querySelector('.piece');
- if(reducedMotion.matches||!piece?.animate){done();return;}
- // Animate the actual moving piece from its previous board intersection.
- // The position is already committed, so capture and save state stay atomic.
- point(m[1]).classList.add('moving');
- motion=piece.animate([
+ const moving=isXiangqi() && Array.isArray(m);
+ const from=moving?view.point(m[0])?.getBoundingClientRect():null;
+ const to=moving?view.point(m[1])?.getBoundingClientRect():null;
+ const capture=moving?!!piece(before,m[1]):!!after.captures||before.board.some((v,i)=>v&&!after.board[i]);
+ history.push(after);selected=-1;hint=null;message='';phase='move';render();
+ const token=epoch;
+ function done(){
+  if(token!==epoch)return;motion=null;phase=null;point?.classList.remove('moving');
+  const st=status(current());
+  audio.play(st.over?(ai()&&st.winner&&st.winner!==human?'lose':'win'):st.check?'check':capture?'capture':'move');
+  render();schedule();
+ }
+ const target=Number.isInteger(m)?m:moving?m[1]:-1;
+ const point=view.point(target), pieceEl=point?.querySelector('.piece');
+ if(reducedMotion.matches||!pieceEl?.animate){done();return true;}
+ if(from&&to){
+  point.classList.add('moving');
+  motion=pieceEl.animate([
    {transform:'translate('+(from.left-to.left)+'px,'+(from.top-to.top)+'px)'},
    {transform:'translate(0,0)'}
- ],{duration:Math.min(300,150+Math.hypot(from.left-to.left,from.top-to.top)*.32),easing:'cubic-bezier(.2,.75,.3,1)'});
- motion.finished.then(done,()=>{if(id===epoch)done();});
+  ],{duration:Math.min(300,150+Math.hypot(from.left-to.left,from.top-to.top)*.32),easing:'cubic-bezier(.2,.75,.3,1)'});
+ }else motion=pieceEl.animate([{transform:'scale(.74)'},{transform:'scale(1)'}],{duration:125,easing:'ease-out'});
+ motion.finished.then(done,()=>{if(token===epoch)done();});
+ return true;
 }
-function select(i){const s=current();if(phase||status(s).over||(ai()&&s.turn===-1))return;hint=null;
- if(color(s.board[i])===s.turn){selected=selected===i?-1:i;if(selected!==-1)audio.play('select');render();return;}
- if(selected<0)return;
- const m=legal(s,selected).find(m=>m[1]===i);
- if(m)play(m);else{audio.play('invalid');$('message').textContent='这一步不符合规则，请选择合法落点。';render();}
+function select(i){
+ const s=current();
+ if(!s||phase||status(s).over||(ai()&&s.turn!==human))return;
+ hint=null;
+ if(isXiangqi()){
+  if(piece(s,i)?.color===s.turn){selected=selected===i?-1:i;message='';if(selected!==-1)audio.play('select');render();return;}
+  if(selected<0)return;
+  const m=game.legal(s,selected).find(m=>m[1]===i);
+  if(m&&play(m))return;
+ }else if(play(i))return;
+ audio.play('invalid');message='这一步不符合规则';render();
 }
 function compute(kind){
- cancel();const s=current(),id=epoch,started=performance.now();
+ if(!game||!current()||status(current()).over)return;
+ cancel();const s=current(),token=epoch,started=performance.now();
  phase=kind==='ai'?'ai':'hint';render();
- const fail=()=>{if(id!==epoch)return;cancel();$('message').textContent='棋力引擎出错，可切换双人模式。';render();};
+ const fail=()=>{if(token!==epoch)return;cancel();message='电脑暂不可用，可切换双人模式。';render();};
  try{
-   const w=openSearch(new URL('./worker.js?v=20261210.7',import.meta.url),{s,level:kind==='hint'?3:Number($('level').value),history:history.slice(0,-1)},data=>{
-     if(id!==epoch||worker!==w)return;
-     worker=null;
-     const m=legal(s).find(x=>sameMove(x,data.move));
-     if(!m){fail();return;}
-     const delay=kind==='ai'?Math.max(0,750-(performance.now()-started)):0;
-     timer=setTimeout(()=>{
-       if(id!==epoch||current()!==s)return;
-       timer=null;
-       if(kind==='ai')play(m);
-       else{cancel();hint=m;selected=m[0];$('message').textContent='建议：'+notation(s,m);render();}
-     },delay);
-   },fail);
-   worker=w;
+  const w=openSearch(new URL('./shared/game-worker.js?v=20261216.2',import.meta.url),{id:game.id,state:s,level:kind==='hint'?3:Number($('level').value),history:isXiangqi()?history.slice(0,-1):[]},data=>{
+   if(token!==epoch||worker!==w)return;
+   worker=null;
+   const m=data.move;
+   if(data.error||m===null||m===undefined||!(m==='pass'&&game.canPass)&&!game.legal(s).some(v=>sameMove(v,m))){fail();return;}
+   const delay=kind==='ai'?Math.max(0,650-(performance.now()-started)):0;
+   timer=setTimeout(()=>{
+    if(token!==epoch||current()!==s)return;timer=null;
+    if(kind==='ai'){if(!play(m))fail();}
+    else{cancel();hint=m;selected=isXiangqi()?m[0]:-1;message='建议：'+notation(s,m);render();}
+   },delay);
+  },fail);worker=w;
  }catch{fail();}
 }
-function schedule(){if(!phase&&ai()&&current().turn===-1&&!status(current()).over)compute('ai');}
-function reset(){cancel();history=[initial()];selected=-1;hint=null;$('message').textContent='';render();}
-$('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前棋局将被清除。')){audio.unlock();audio.play('new');reset();}};
-$('undo').onclick=()=>{audio.play('undo');cancel();history=undoHistory(history,ai()?1:null);selected=-1;hint=null;$('message').textContent='';render();schedule();};
+function schedule(){if(game&&current()&&!phase&&ai()&&current().turn!==human&&!status(current()).over)compute('ai');}
+function reset(){if(!game)return;cancel();history=[game.initial()];selected=-1;hint=null;message='';render();schedule();}
+function routingURL(id){
+ const url=new URL(root.href);if(id!=='xiangqi')url.searchParams.set('game',id);return url;
+}
+function readRoute(){const id=new URL(location.href).searchParams.get('game');return Object.hasOwn(gameNames,id)?id:'xiangqi';}
+async function changeGame(id,{navigate=false}={}){
+ if(id===game?.id){++routeEpoch;if(phase==='loading'){phase=null;render();schedule();}if(navigate)historyURL(id);return;}
+ const token=++routeEpoch;
+ cancel();store();phase='loading';
+ try{
+  const next=await loadGame(id);if(token!==routeEpoch)return;
+  if(navigate)historyURL(id);
+  game=next;phase=null;selected=-1;hint=null;message='';recorded=null;
+  const saved=load(id);
+  history=[game.initial()];
+  for(const m of Array.isArray(saved.moves)?saved.moves.slice(0,1000):[]){
+   const state=game.apply(current(),m);if(!state)break;history.push(state);
+  }
+  mode=saved.mode==='local'?'local':'ai';human=saved.human===-1?-1:1;flipped=!!saved.flipped;
+  for(const option of modeOptions)option.checked=mode===option.value;
+  const xq=isXiangqi();
+  $('game-title').textContent=game.title;
+  document.title=game.title+' · 棋类合集';
+  $('color-first').textContent=side(1)+' · 先行';$('color-second').textContent=side(-1)+' · 后行';
+  $('color').value=String(human);
+  $('level').options[3].hidden=!xq;
+  const valid=xq?[1,2,3,4]:[1,2,3], level=Number(saved.level);
+  $('level').value=String(valid.includes(level)?level:2);
+  $('show').checked=(saved.show??saved.hints??(xq||id==='reversi'))!==false;
+  $('sound').checked=saved.sound!==false;audio.setEnabled($('sound').checked);
+  $('facing').checked=saved.facing!==false;
+  $('rules-text').textContent=game.help+' 棋局自动保存在本机。';
+  for(const link of document.querySelectorAll('[data-game-link]')){
+   if(link.dataset.gameLink===id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+  }
+  $('game-menu').open=false;setRecordVisible(false,{focus:false});render();schedule();
+ }catch(error){
+  if(token!==routeEpoch)return;phase=null;$('message').textContent='棋盘加载失败，请刷新再试。';console.error(error);
+ }
+}
+function historyURL(id){const url=routingURL(id);if(location.href!==url.href)window.history.pushState({game:id},'',url);}
+for(const link of document.querySelectorAll('[data-game-link]')){
+ link.href=routingURL(link.dataset.gameLink).href;
+ link.addEventListener('click',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return;
+  e.preventDefault();$('game-menu').open=false;changeGame(link.dataset.gameLink,{navigate:true});
+ });
+}
+window.addEventListener('popstate',()=>changeGame(readRoute()));
+$('new').onclick=()=>{if(history.length===1||confirm('开始新对局？当前棋局将被清除。')){audio.play('new');reset();}};
+$('undo').onclick=()=>{if(!game||history.length<2)return;audio.play('undo');cancel();history=undoHistory(history,ai()?human:null);selected=-1;hint=null;message='';render();schedule();};
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('hint').onclick=()=>compute('hint');
-for(const option of modeOptions)option.onchange=()=>{
- if(!option.checked||mode===option.value)return;
- cancel();mode=option.value;selected=-1;hint=null;$('message').textContent='';render();schedule();
-};$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;$('facing').onchange=render;
+$('pass').onclick=()=>{if(game?.canPass&&!phase&&!status(current()).over&&(!ai()||current().turn===human))play('pass');};
+for(const option of modeOptions)option.onchange=()=>{if(option.checked&&mode!==option.value){cancel();mode=option.value;selected=-1;message='';hint=null;render();schedule();}};
+$('color').onchange=()=>{cancel();human=Number($('color').value);selected=-1;hint=null;render();schedule();};
+$('level').onchange=()=>{cancel();render();schedule();};$('show').onchange=render;$('facing').onchange=render;
 $('sound').onchange=()=>{audio.setEnabled($('sound').checked);if($('sound').checked){audio.unlock();audio.play('select');}store();};
 $('settings').onclick=()=>$('settings-dialog').showModal();
 $('close-settings').onclick=()=>$('settings-dialog').close();
 $('open-record').onclick=()=>setRecordVisible(recordSection.hidden);
-render();schedule();
-
-// Keep the service worker URL stable; its own cache version changes with assets.
-if('serviceWorker' in navigator){
- navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline support unavailable:',error));
-}
+changeGame(readRoute());
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
