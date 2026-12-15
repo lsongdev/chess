@@ -26,3 +26,16 @@
   border-radius:50%;background:#ce8240;box-shadow:0 0 0 1px #84512955;
 }
 .board-view-square .point.blocked{cursor:default}
+
+/* Reversi's original green palette, painted by the same SVG board. */
+.board.board-view-cell{
+  background:#719272;
+  border-color:#49664e;
+}
+.board.board-view-cell svg > g{stroke:#49664e}
+.board.board-view-cell svg rect{fill:#759677;fill-opacity:1}
+.board.board-view-cell .point.target:not(:has(.piece))::after{background:#dce8cdaa}
+.board.board-view-cell .stone.stone-white{
+  border-color:#d8dcd1;
+  background:radial-gradient(circle at 32% 25%,#fff,#e0e1d9 85%);
+}
