@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#263b32"/><circle cx="64" cy="64" r="48" fill="#a12722"/><circle cx="64" cy="64" r="44" fill="#f3d9aa"/><path fill="#a12722" fill-rule="evenodd" transform="translate(33.82 86.92) scale(.06 -.06)" d="M183 850C178 806 166 748 154 700H70V-56H177V7H400V331H177V397H392V700H261C279 741 299 790 315 837ZM177 599H285V498H177ZM177 230H293V108H177ZM450 675V108H558V564H633V-86H747V564H825V227C825 218 822 215 813 215C805 214 780 214 756 215C769 187 783 142 787 112C836 112 872 114 900 131C929 149 936 179 936 226V675H747V841H633V675Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="棋">
+  <rect width="128" height="128" fill="#263b32"/>
+  <circle cx="64" cy="64" r="48" fill="#a12722"/>
+  <circle cx="64" cy="64" r="44" fill="#f3d9aa"/>
+  <g fill="none" stroke="#a12722" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 52h22M45 39v50M44 54c-3 9-7 16-13 22m15-17 11 11"/>
+    <path d="M60 47h34M66 40v35m20-35v35M67 56h18m-18 9h18M59 75h37m-24 6-11 8m19-8 12 8"/>
+  </g>
+</svg>
